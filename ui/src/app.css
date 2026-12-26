@@ -101,7 +101,7 @@ time { color: var(--soft); font-variant-numeric: tabular-nums; }
 .look { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-items: start; }
 .look > section:first-child { display: grid; gap: 16px; } .look .tabs { padding: 0; }
 .look > section > .monitor { max-width: 860px; }
-.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; max-width: 860px; }
+.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; max-width: 860px; max-height: 56vh; overflow-y: auto; padding: 3px 10px 3px 3px; margin: -3px -10px -3px -3px; }
 .themes button { width: 100%; height: auto; padding: 6px 6px 8px; flex-direction: column; align-items: stretch; background: none; border-color: transparent; text-align: left; }
 .themes button[aria-pressed="true"] { background: var(--ready); border-color: var(--ready); }
 .form { display: grid; gap: 14px; align-content: start; overflow-y: auto; padding-bottom: 16px; } .form h2 { font-size: 19px; } .form h2:not(:first-child) { margin-top: 14px; padding-top: 18px; border-top: 1px solid var(--line); }
