@@ -16,6 +16,8 @@ pub enum What {
     Scripture { query: String },
     Song { song: i64, title: String, number: Option<String> },
     Image { title: String, path: String, credit: Option<String> },
+    /// A PowerPoint, PDF or Keynote deck, exported as one picture per slide beforehand.
+    Slides { title: String, paths: Vec<String> },
     Text { title: String, body: String },
     /// "Opening", "Offering": groups what follows
     Heading { title: String },
@@ -206,6 +208,12 @@ pub fn write_share(to: &Path, s: &Service, songs: &Songs) -> Result<()> {
                 // A missing picture shouldn't stop the rest from being shared.
                 if let Ok(b) = fs::read(p) { shared.pictures.insert(path.clone(), n.clone()); files.push((n, b)); }
             },
+            What::Slides { paths, .. } => for path in paths {
+                if shared.pictures.contains_key(path) { continue; }
+                let p = Path::new(path);
+                let n = format!("pictures/{}.{}", files.len(), p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default());
+                if let Ok(b) = fs::read(p) { shared.pictures.insert(path.clone(), n.clone()); files.push((n, b)); }
+            },
             _ => {}
         }
     }
@@ -254,6 +262,8 @@ pub fn read_share(from: &Path, id: String, songs: &Songs, mut picture: impl FnMu
             None => { i.what = What::Part { title: std::mem::take(title), slot: Some("song".into()) }; true }
         },
         What::Image { path, .. } => match paths.get(path) { Some(p) => { *path = p.clone(); true } None => false },
+        // Slides that didn't come through still leave the rest of the deck usable.
+        What::Slides { paths: ps, .. } => { ps.retain_mut(|p| match paths.get(p) { Some(n) => { *p = n.clone(); true } None => false }); !ps.is_empty() }
         _ => true,
     });
     Ok(s)
@@ -272,7 +282,7 @@ pub fn printable(s: &Service, day: &str) -> String {
             What::Heading { title } => { rows.push_str(&format!("<tr class=h><td colspan=3>{}</td></tr>", esc(title))); continue; }
             What::Song { title, number, .. } => (number.as_ref().map_or(title.clone(), |n| format!("{n}. {title}")), "Hymn"),
             What::Scripture { query } => (query.clone(), "Reading"),
-            What::Part { title, .. } | What::Text { title, .. } | What::Image { title, .. } => (title.clone(), ""),
+            What::Part { title, .. } | What::Text { title, .. } | What::Image { title, .. } | What::Slides { title, .. } => (title.clone(), ""),
         };
         let label = i.label.as_deref().unwrap_or(small);
         rows.push_str(&format!("<tr><td class=t>{}</td><td>{}{}</td><td class=w>{}</td></tr>", t.map(clock).unwrap_or_default(),
@@ -380,6 +390,34 @@ mod tests {
         assert_eq!(songs2.search("", 50).unwrap().len(), 6);
         fs::write(&f, "not a zip").unwrap();
         assert!(read_share(&f, l2.new_id(), &songs2, |_, _| Ok(String::new())).is_err());
+    }
+
+    #[test]
+    fn slides_survive_a_share_and_a_missing_one_leaves_the_rest() {
+        let (d, l, songs) = world();
+        let one = d.path().join("one.png"); fs::write(&one, b"one").unwrap();
+        let two = d.path().join("two.png"); fs::write(&two, b"two").unwrap();
+        let mut s = Service { id: l.new_id(), title: "Sermon slides".into(), ..Default::default() };
+        s.push(What::Slides { title: "Sermon".into(), paths: vec![one.to_string_lossy().into(), two.to_string_lossy().into()] });
+        let f = d.path().join("Slides.lectern");
+        write_share(&f, &s, &songs).unwrap();
+
+        let (d2, l2, songs2) = world();
+        let mut n = 0;
+        let store = |ext: &str, b: &[u8]| { n += 1; let p = d2.path().join(format!("got{n}.{ext}")); fs::write(&p, b)?; Ok(p.to_string_lossy().into_owned()) };
+        let got = read_share(&f, l2.new_id(), &songs2, store).unwrap();
+        let What::Slides { paths, .. } = &got.items[0].what else { panic!() };
+        assert_eq!(paths.len(), 2);
+        assert_eq!(fs::read(&paths[0]).unwrap(), b"one");
+        assert_eq!(fs::read(&paths[1]).unwrap(), b"two");
+
+        // If every picture in a slide show goes missing, the item itself is dropped.
+        fs::remove_file(&one).unwrap();
+        fs::remove_file(&two).unwrap();
+        let f2 = d.path().join("Gone.lectern");
+        write_share(&f2, &s, &songs).unwrap();
+        let got2 = read_share(&f2, l2.new_id(), &songs2, |_, _| Ok(String::new())).unwrap();
+        assert!(got2.items.is_empty());
     }
 
     #[test]

@@ -16,6 +16,7 @@ export function Board({ service, settings, live, run, chosen, choose, setTab, pl
     if (i.kind === 'part') { if (i.slot) setTab(i.slot === 'song' ? 'Songs' : 'Scripture'); return }
     if (i.kind === 'song') return run(call('show_song', { id: i.song, live: go }))
     if (i.kind === 'image') return run(call('show_image', { path: i.path, title: i.title, credit: i.credit, live: go }))
+    if (i.kind === 'slides') return run(call('show_slides', { paths: i.paths, title: i.title, live: go }))
     if (i.kind === 'text') return run(call('show_text', { title: i.title, body: i.body, live: go }))
     if (i.kind !== 'scripture') return
     const f = await run(call<Found>('find', { version: settings.version, text: i.query }))

@@ -148,6 +148,22 @@ export function Pictures({ run, add, say }: Ctx) {
     const path = await run(call<string>('media_add', { path: f }))
     if (path) { const title = f.split(/[\\/]/).pop() ?? 'Picture'; add({ kind: 'image', title, path, credit: null }); run(call('show_image', { path, title, credit: null, live: false })) }
   }
+  const [importing, setImporting] = useState(false)
+  const importSlides = async () => {
+    const files = await pick({ multiple: true, title: 'Choose each slide as a picture, in order', filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp'] }] })
+    if (!files?.length) return
+    setImporting(true)
+    const sorted = [...files].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    const first = sorted[0].split(/[\\/]/).pop() ?? 'Slides'
+    const title = first.replace(/\.[^.]+$/, '').replace(/[\s_-]*\d+$/, '').trim() || 'Slides'
+    const paths: string[] = []
+    for (const f of sorted) { const p = await run(call<string>('media_add', { path: f })); if (p) paths.push(p) }
+    setImporting(false)
+    if (!paths.length) return
+    add({ kind: 'slides', title, paths })
+    run(call('show_slides', { paths, title, live: false }))
+    say(`${paths.length} slides added, from PowerPoint, PDF or anything else exported as pictures`)
+  }
   const use = async (p: Picture, put: boolean) => {
     setBusy(p.url)
     const path = await run(call<string>('picture_get', { url: p.url }))
@@ -161,7 +177,8 @@ export function Pictures({ run, add, say }: Ctx) {
   return <>
     <form className="search" onSubmit={async (e) => { e.preventDefault(); if (!text.trim()) return; setBusy('search'); setHits(await run(call<Picture[]>('pictures_search', { text }))); setBusy('') }}>
       <Icon name="search" /><input aria-label="Search pictures" placeholder="Search free pictures, such as “Sea of Galilee”" value={text} onChange={(e) => setText(e.target.value)} /><button>{busy === 'search' ? 'Searching' : 'Search'}</button></form>
-    <div className="opts"><button onClick={own}><Icon name="plus" />Picture from this computer</button></div>
+    <div className="opts"><button onClick={own}><Icon name="plus" />Picture from this computer</button><button disabled={importing} onClick={importSlides}><Icon name="plus" />{importing ? 'Importing slides' : 'Import a slide show'}</button></div>
+    <p className="quiet">For PowerPoint, PDF, Keynote or anything else: export each slide as a picture first, then choose them all here.</p>
     <form className="web" onSubmit={(e) => { e.preventDefault(); run(call('web_show', { address: page })).then(() => say('Web page sent to the projector')) }}>
       <Field label="Show a web page"><input placeholder="biblica.com" value={page} onChange={(e) => setPage(e.target.value)} /></Field><button disabled={!page.trim()}>Show page on screen</button></form>
     {hits && (hits.length === 0 ? <p className="empty">No pictures found. Try simpler words.</p> :

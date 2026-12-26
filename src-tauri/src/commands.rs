@@ -112,6 +112,16 @@ pub fn show_image(app: AppHandle, s: S, path: String, title: String, credit: Opt
     Ok(())
 }
 
+/// A PowerPoint, PDF or Keynote deck, already exported as one picture per slide. Steps through
+/// with the same arrows and keys as any other slide deck.
+#[tauri::command]
+pub fn show_slides(app: AppHandle, s: S, paths: Vec<String>, title: String, live: bool) -> Out<()> {
+    if paths.is_empty() { return Err(Fail("No pictures were chosen.".into())); }
+    let slides = paths.iter().map(|p| Slide { image: Some(p.clone()), ..Default::default() }).collect();
+    put(&app, &s, Deck { kind: Kind::Image, title, slides, index: 0, source: json!({"slides": paths}) }, live);
+    Ok(())
+}
+
 /// Notices never take over the screen: shown live, they become a banner over whatever is already there.
 #[tauri::command]
 pub fn show_text(app: AppHandle, s: S, title: String, body: String, live: bool) -> Out<()> {

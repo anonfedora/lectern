@@ -17,6 +17,7 @@ export type Settings = { version: string; secondVersion: string | null; bilingua
 export type Song = { id: number; title: string; number: string | null; book: string | null; language: string; author: string | null; copyright: string | null; lyrics: string }
 export type Item = { id: number; label?: string | null; leader?: string | null; minutes?: number | null; note?: string | null } & (
   | { kind: 'scripture'; query: string } | { kind: 'song'; song: number; title: string; number: string | null } | { kind: 'image'; title: string; path: string; credit: string | null }
+  | { kind: 'slides'; title: string; paths: string[] }
   | { kind: 'text'; title: string; body: string } | { kind: 'heading'; title: string } | { kind: 'part'; title: string; slot: string | null })
 export type Service = { id: string; title: string; date: string | null; start: string | null; template: boolean; items: Item[]; next_id: number }
 export type Summary = { id: string; title: string; date: string | null; template: boolean; items: number }

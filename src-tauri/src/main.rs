@@ -104,7 +104,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            commands::boot, commands::find, commands::chapter, commands::show_scripture, commands::show_song, commands::show_image, commands::show_text,
+            commands::boot, commands::find, commands::chapter, commands::show_scripture, commands::show_song, commands::show_image, commands::show_slides, commands::show_text,
             commands::preview_go, commands::take, commands::step, commands::go, commands::screen, commands::use_version,
             commands::songs_search, commands::song_get, commands::song_save, commands::song_delete, commands::songs_import, commands::bible_import, commands::bible_remove,
             commands::song_tidy, commands::settings_save, commands::service_save, commands::services_list, commands::service_open, commands::service_new, commands::service_delete, commands::service_restore,
