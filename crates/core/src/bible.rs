@@ -140,6 +140,41 @@ impl Bible {
         Ok(hits)
     }
 
+    /// A sentence that's really a Bible quote, not just talk: most of its words turn out to
+    /// belong to one verse. Needs several words and a high match, so ordinary speech never
+    /// matches by coincidence. Marked unsure to whoever calls it — this never goes live by itself.
+    pub fn quote(&self, version: &str, text: &str) -> Result<Option<Reference>> {
+        let folded = fold(text);
+        let words: Vec<&str> = folded.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+        if words.len() < 5 { return Ok(None); }
+        // Retrieving on every word (even "and", "be", "my"...) matches most of the Bible and
+        // buries the real verse under bm25's own idea of relevance. So only the longer, rarer
+        // words narrow the search; the short ones still count in the scoring below.
+        let rare: Vec<&&str> = words.iter().filter(|w| w.len() >= 5).collect();
+        let picked: Vec<&&str> = if rare.is_empty() { words.iter().collect() } else { rare };
+        // Prefix matches, so "witness" still retrieves a verse that only has "witnesses".
+        let q = picked.iter().map(|w| format!("{w}*")).collect::<Vec<_>>().join(" AND ");
+        let mut s = self.at(version).prepare_cached(
+            "SELECT v.book, v.chapter, v.verse, v.text FROM verses_fts f JOIN verses v ON v.id=f.rowid WHERE verses_fts MATCH ?1 AND v.version=?2 ORDER BY bm25(verses_fts) LIMIT 50")?;
+        let candidates: Vec<Verse> = s.query_map(params![q, version], row)?.collect::<std::result::Result<_, _>>()?;
+        // A word matches its own plural or near relation ("witness" / "witnesses"), not just itself.
+        let alike = |a: &str, b: &str| a == b || (a.len() >= 4 && b.starts_with(a)) || (b.len() >= 4 && a.starts_with(b));
+        // The words must cluster together, not just appear somewhere in the same verse: a long
+        // verse that happens to contain every word scattered across unrelated clauses isn't a
+        // quote. So the best few-word stretch of the verse counts, not the verse as a whole.
+        let window = words.len() + 2;
+        let best = candidates.iter().map(|v| {
+            let folded = fold(&v.text);
+            let vw: Vec<&str> = folded.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+            let frac = (0..vw.len().max(1)).map(|start| {
+                let slice = &vw[start..(start + window).min(vw.len())];
+                words.iter().filter(|w| slice.iter().any(|x| alike(w, x))).count()
+            }).max().unwrap_or(0) as f32 / words.len() as f32;
+            (frac, v)
+        }).max_by(|a, b| a.0.total_cmp(&b.0));
+        Ok(best.filter(|(frac, _)| *frac >= 0.8).map(|(_, v)| Reference { book: v.book, chapter: v.chapter, verse: Some(v.verse), verse_end: None }))
+    }
+
 }
 
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Verse> {

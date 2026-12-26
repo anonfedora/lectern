@@ -43,6 +43,23 @@ fn search_without_hooks_or_accents() {
 }
 
 #[test]
+fn quote_finds_a_misremembered_verse_but_ignores_ordinary_talk() {
+    let Some(b) = bible() else { return };
+    // Really Acts 1:8 ("...and ye shall be witnesses unto me..."), recalled with an extra
+    // word and the wrong number — exactly the kind of thing someone actually says from memory.
+    let r = b.quote("KJV", "and ye shall be my witness").unwrap().unwrap();
+    assert_eq!((r.book, r.chapter, r.verse), (44, 1, Some(8)));
+    for talk in [
+        "so this morning we want to thank everyone who came out to support the programme",
+        "and that is why i believe we should all come together as one family this season",
+        "can everybody please stand and give the Lord a mighty shout of praise this morning",
+        "we are grateful for the choir and for everyone who helped to organise this event",
+    ] {
+        assert_eq!(b.quote("KJV", talk).unwrap(), None, "{talk}");
+    }
+}
+
+#[test]
 fn lookups_are_fast() {
     let Some(b) = bible() else { return };
     b.verse("KJV", 43, 3, 16).unwrap();

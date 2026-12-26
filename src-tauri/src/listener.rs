@@ -105,7 +105,12 @@ fn run(app: &AppHandle, s: &Arc<App>, model: &PathBuf, hausa: bool, mine: &dyn F
             Some(t @ ("partial" | "final")) => {
                 let text = v["text"].as_str().unwrap_or("");
                 let _ = app.emit_to("operator", "words", json!({"text": text, "final": t == "final"}));
-                ear.words(text, t == "final", ms)
+                let found = ear.words(text, t == "final", ms);
+                // Not a reference and not a command: maybe it's a verse quoted from memory.
+                if found.is_none() && t == "final" {
+                    let version = lock(&s.settings).version.clone();
+                    lock(&s.bible).quote(&version, text).ok().flatten().map(|reference| Heard::Reference { reference, sure: false })
+                } else { found }
             }
             Some("error") => { problem = v["message"].as_str().unwrap_or("").into(); None }
             _ => None,
