@@ -36,11 +36,27 @@ Turns on a transparent overlay page (an address you paste into an OBS Browser so
 ## Setup
 
 - **Screens**: choose which connected display is the projector, and which (if any) is the stage monitor (large words, the next slide, and a clock — for the preacher and musicians, never the congregation).
-- **Listening**: English alone answers soonest; "Hausa and English" uses a different, bigger model for both, slower but needed for Hausa. If the model for the one you've chosen isn't downloaded yet, Setup shows a button for it right there (71 MB for English, 365 MB for Hausa and English) with a progress bar — it's ready to use the moment it finishes, no restart needed. Choose which input hears you — a cable from the mixer always beats a room microphone, built-in laptop mics worst of all. "Put heard verses straight on screen" sends confident matches live by themselves; unsure ones (Hausa heard by sound, or a quoted verse) always wait for you.
+- **Listening**: see "Installing the speech model" just below.
 - **Bibles**: the versions on this computer, and importing more (Zefania, OSIS, OpenSong, USFM) — check you're allowed to project a translation before adding it.
 - **Interface**: text size for the operator window itself (takes effect immediately, remembered next launch), and the song-credit switch described above.
 
 Nothing heard is ever sent anywhere — sound is understood entirely on this computer.
+
+### Installing the speech model
+
+Voice needs a speech model, and it isn't bundled into the installer — it's too big, and English and Hausa are different downloads. The first time, **Setup → Listening** walks you through it.
+
+1. Choose **Language spoken**: English alone answers soonest; "Hausa and English" uses a different, bigger model that understands both, slower to answer but needed for Hausa. If that language's model isn't on this computer yet, a prompt appears right there, naming the download size:
+
+   ![Setup showing "The Hausa speech model isn't installed yet" with a Download it (365 MB) button](img/speech-model-prompt.png)
+
+2. Press **Download it**. A progress bar fills in place — no separate window, nothing to watch in a terminal:
+
+   ![The same spot now reading "Downloading the Hausa and English model (365 MB)…" with a progress bar partway across](img/speech-model-downloading.png)
+
+3. When it finishes, the prompt is simply gone and **Test it** is ready to use immediately — no restart. If the download drops partway (a lost connection, say), the prompt reappears and pressing it again starts over.
+
+Choose which input hears you under **Listen to** — a cable from the mixer always beats a room microphone, built-in laptop mics worst of all. "Put heard verses straight on screen" sends confident matches live by themselves; unsure ones (Hausa heard by sound, or a quoted verse) always wait for you under Ready.
 
 ## Keys
 
