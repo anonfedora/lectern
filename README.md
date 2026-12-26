@@ -161,6 +161,9 @@ More screenshots are in [`design/`](design).
 |---|---|
 | Bibles | Zefania XML, OSIS XML, OpenSong Bible, plain `<book><chapter><verse>` XML, USFM (files or zip) |
 | Songs | OpenSong, OpenLyrics (OpenLP), ChordPro, plain text |
+| Slides | PowerPoint, PDF, Keynote or anything else, exported first as one picture per slide |
+
+A shared Google Docs or Slides link projects too (Pictures → Show a web page) — use Slides' own "Publish to the web" link for a clean view with no editor chrome.
 
 Being free to download doesn't make a text free to project or share. Check each one. See NOTICES.md for what ships with Lectern.
 
