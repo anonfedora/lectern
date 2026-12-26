@@ -14,12 +14,22 @@ const files = {
   'hau-hausa.txt': `${RAW}/BibleNLP/ebible/main/corpus/hau-hausa.txt`,
 }
 
+// A source answering 503 for a moment shouldn't fail the whole build.
+async function fetchRetry(url, tries = 4) {
+  for (let i = 0; ; i++) {
+    const r = await fetch(url)
+    if (r.ok || i === tries - 1) return r
+    console.warn(`  answered ${r.status}, retrying…`)
+    await new Promise((done) => setTimeout(done, 1000 * (i + 1)))
+  }
+}
+
 await mkdir(dir, { recursive: true })
 for (const [name, url] of Object.entries(files)) {
   const to = path.join(dir, name)
   if (await access(to).then(() => true, () => false)) continue
   console.log('Downloading', name)
-  const r = await fetch(url)
+  const r = await fetchRetry(url)
   if (!r.ok) throw new Error(`${name}: ${r.status}`)
   await writeFile(to, Buffer.from(await r.arrayBuffer()))
 }
