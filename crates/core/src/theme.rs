@@ -46,6 +46,9 @@ pub fn built_in() -> Vec<Theme> {
         t("daylight", "Daylight", c("#f7f8fa"), "serif", "#14213d", "#8a2f1d", "center", false),
         t("river", "River", g("#0b4a5e", "#0a2540", 180), "sans", "#ffffff", "#9fe0d6", "center", false),
         t("black", "Plain black", c("#000000"), "sans", "#ffffff", "#d0d4da", "center", false),
+        t("midnight", "Midnight", c("#0b0f17"), "sans", "#e6e9f0", "#9db4e0", "center", false),
+        t("dusk", "Dusk", c("#472128"), "serif", "#f2e9e7", "#e3b6c2", "center", false),
+        t("psalter", "Psalter", c("#f3ecda"), "serif", "#2a2118", "#8c5a2b", "center", false),
     ]
 }
 
