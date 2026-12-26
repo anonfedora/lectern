@@ -2,6 +2,7 @@
 name = "lectern-core"
 version = "0.1.0"
 edition = "2021"
+license.workspace = true
 description = "Bible, songs, reference parsing and live-output state. No UI, fully testable."
 
 [dependencies]

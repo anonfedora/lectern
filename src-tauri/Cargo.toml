@@ -2,6 +2,7 @@
 name = "lectern"
 version = "0.1.0"
 edition = "2021"
+license.workspace = true
 description = "Church presentation that listens"
 
 [build-dependencies]

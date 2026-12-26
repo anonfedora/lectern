@@ -2,6 +2,7 @@
 name = "lectern-stream"
 version = "0.1.0"
 edition = "2021"
+license.workspace = true
 description = "Lectern's link to OBS: a transparent page with the words, and scene control."
 
 [dependencies]
