@@ -94,6 +94,27 @@ fn tens(w: &str) -> Option<u16> {
     })
 }
 
+/// "chapter fourth", "verse twenty-second": a chapter or verse said as an ordinal, not a count.
+/// First, second and third are left alone — they already mean something else here ("verse"
+/// misheard as "first", or the book order in "First Corinthians").
+fn ordinal_unit(w: &str) -> Option<u16> {
+    Some(match w { "fourth" => 4, "fifth" => 5, "sixth" => 6, "seventh" => 7, "eighth" => 8, "ninth" => 9, _ => return None })
+}
+fn ordinal_teen(w: &str) -> Option<u16> {
+    Some(match w {
+        "tenth" => 10, "eleventh" => 11, "twelfth" => 12, "thirteenth" => 13, "fourteenth" => 14, "fifteenth" => 15,
+        "sixteenth" => 16, "seventeenth" => 17, "eighteenth" => 18, "nineteenth" => 19,
+        _ => return None,
+    })
+}
+fn ordinal_tens(w: &str) -> Option<u16> {
+    Some(match w {
+        "twentieth" => 20, "thirtieth" => 30, "fortieth" => 40, "fiftieth" => 50,
+        "sixtieth" => 60, "seventieth" => 70, "eightieth" => 80, "ninetieth" => 90,
+        _ => return None,
+    })
+}
+
 fn word(t: &[Tok], i: usize) -> Option<&str> {
     match t.get(i) { Some(Tok::Word(w)) => Some(w), _ => None }
 }
@@ -110,7 +131,7 @@ fn plain_number(t: &[Tok], i: usize) -> Option<(u16, usize)> {
     let w = word(t, i)?;
     let below_hundred = |i: usize| -> Option<(u16, usize)> {
         let w = word(t, i)?;
-        if let Some(n) = teen(w) { return Some((n, i + 1)); }
+        if let Some(n) = teen(w).or_else(|| ordinal_teen(w)) { return Some((n, i + 1)); }
         // Hausa: goma sha shida = 16
         if w == "goma" {
             if word(t, i + 1) == Some("sha") {
@@ -119,13 +140,14 @@ fn plain_number(t: &[Tok], i: usize) -> Option<(u16, usize)> {
             return Some((10, i + 1));
         }
         if let Some(n) = tens(w) {
-            if let Some(u) = word(t, i + 1).and_then(unit) { return Some((n + u, i + 2)); }
+            if let Some(u) = word(t, i + 1).and_then(|w| unit(w).or_else(|| ordinal_unit(w))) { return Some((n + u, i + 2)); }
             if word(t, i + 1) == Some("da") {
                 if let Some(u) = word(t, i + 2).and_then(unit) { return Some((n + u, i + 3)); }
             }
             return Some((n, i + 1));
         }
-        unit(w).map(|u| (u, i + 1))
+        if let Some(n) = ordinal_tens(w) { return Some((n, i + 1)); }
+        unit(w).or_else(|| ordinal_unit(w)).map(|u| (u, i + 1))
     };
     let hundred = |base: u16, mut j: usize| -> (u16, usize) {
         if matches!(word(t, j), Some("and") | Some("da")) && below_hundred(j + 1).is_some() { j += 1; }
@@ -177,7 +199,10 @@ fn match_book(t: &[Tok], i: usize, typing: bool) -> Option<(u8, usize)> {
     if !typing {
         for (w, b) in HEARD_AS {
             let k = i + w.len();
-            if w.iter().enumerate().all(|(n, x)| word(t, i + n) == Some(x)) && is_chapter(word(t, k)) && heard_number(t, k + 1).is_some() { return Some((b, k)); }
+            if !w.iter().enumerate().all(|(n, x)| word(t, i + n) == Some(x)) { continue; }
+            if is_chapter(word(t, k)) && heard_number(t, k + 1).is_some() { return Some((b, k)); }
+            // No "chapter" said, but a chapter and a verse number follow right away: "rumours three twenty three".
+            if let Some((_, k2)) = heard_number(t, k) { if heard_number(t, k2).is_some() { return Some((b, k)); } }
         }
     }
     // "Korintiyawa ta farko", "Yohanna ta uku sura daya": Hausa names the book first, then which one.
@@ -233,9 +258,9 @@ const EVERYDAY: [u8; 17] = [4, 7, 8, 9, 10, 11, 12, 18, 22, 27, 41, 42, 43, 44, 
 
 /// Ways the recogniser writes a book name it didn't catch. Only trusted when
 /// "chapter" and a number come right after.
-const HEARD_AS: [(&[&str], u8); 9] = [
+const HEARD_AS: [(&[&str], u8); 11] = [
     (&["as", "a"], 23), (&["i", "say", "a"], 23), (&["isaya"], 23), (&["is", "a", "year"], 23), (&["a", "few"], 40), (&["math", "you"], 40),
-    (&["some"], 19), (&["he", "brews"], 58), (&["job"], 18),
+    (&["some"], 19), (&["he", "brews"], 58), (&["job"], 18), (&["rumours"], 45), (&["romance"], 45),
 ];
 
 /// A number straight after "chapter" or "verse", where the recogniser often writes the
@@ -417,6 +442,9 @@ mod tests {
             ("psalms chapter twenty three first one", "Psalm 23:1"),
             ("romans a twenty eight", "Romans 8:28"), ("revelation to verse five", "Revelation 2:5"),
             ("we read from philippians for thirteen", "Philippians 4:13"),
+            ("philippians fourth four", "Philippians 4:4"),
+            ("genesis twenty fourth verse seventh", "Genesis 24:7"),
+            ("rumours three twenty three", "Romans 3:23"), ("romance three twenty three", "Romans 3:23"),
             ("second timothy chapter three verses sixteen seventeen", "2 Timothy 3:16-17"),
             ("as a chapter forty verse thirty one", "Isaiah 40:31"),
             ("please turn with me to john chepter three verse sixteen", "John 3:16"),
@@ -444,7 +472,7 @@ mod tests {
     #[test]
     fn ordinary_talk_is_ignored() {
         for s in ["john was a man sent from god", "mark my words", "the acts of kindness", "he lost his job last year",
-            "there are numbers of people here", "i saw james and ruth yesterday", "three men came to the first service", "john for the first time", "john for three years", "ruth to three men", "give it to the hebrews for a season", "he wrote it as a chapter in his book", "yohanna ya zo da mutum uku", "allah daya ne", "mutane biyu suka zo wurin luka", "we walked to acts of worship"] {
+            "there are numbers of people here", "i saw james and ruth yesterday", "three men came to the first service", "john for the first time", "john for three years", "ruth to three men", "give it to the hebrews for a season", "he wrote it as a chapter in his book", "yohanna ya zo da mutum uku", "allah daya ne", "mutane biyu suka zo wurin luka", "we walked to acts of worship", "it was his fourth attempt that day", "there were rumours going around the church", "she was reading a romance novel"] {
             assert!(spoken(s).is_empty(), "{s} gave {:?}", spoken(s));
         }
     }
