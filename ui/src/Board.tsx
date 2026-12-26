@@ -28,7 +28,7 @@ export function Board({ service, settings, live, run, chosen, choose, setTab, pl
         <ol>{service.items.map((i) => {
           if (i.kind === 'heading') return <li key={i.id} className="group">{i.title}</li>
           const f = face(i)
-          const isLive = i.kind !== 'part' && live.live && live.screen === 'show' && i.id === chosen && live.live.title === live.preview?.title
+          const isLive = i.id === chosen && (i.kind === 'text' ? !!live.notice : i.kind !== 'part' && !!live.live && live.screen === 'show' && live.live.title === live.preview?.title)
           return (
             <li key={i.id} className={`${i.kind === 'part' ? 'part' : ''} ${isLive ? 'islive' : i.id === chosen ? 'isready' : ''}`}>
               <button className="card" onClick={() => open(i, false)} onDoubleClick={() => open(i, true)} title={i.kind === 'part' ? '' : 'Click to get ready, double-click to show'}>

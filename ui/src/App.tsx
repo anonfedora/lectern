@@ -155,7 +155,8 @@ export function App() {
         <aside className="screens">
           <section className={`out ${liveNow ? 'live' : ''}`}>
             <h2><span className="tally">{outputs.web ? 'Web page on screen' : liveNow ? 'On screen' : { show: 'Nothing on screen', black: 'Screen is black', clear: 'Words hidden', logo: 'Logo showing' }[live.screen]}</span><span>{live.live?.title}</span></h2>
-            <Monitor label={`On screen: ${live.live?.slides[live.live.index]?.body ?? 'nothing'}`} frame={frameOf(live.live, live.screen, boot.themes, settings)} />
+            {live.notice && <div className="notice-row"><span className="notice-chip grow">{live.notice}</span><button onClick={() => call('notice_hide')}>Hide</button></div>}
+            <Monitor label={`On screen: ${live.live?.slides[live.live.index]?.body ?? 'nothing'}`} frame={frameOf(live.live, live.screen, boot.themes, settings, undefined, live.notice)} />
             <div className="row">
               <button aria-label="Previous slide" onClick={() => call('step', { by: -1 })}><Icon name="left" /></button>
               <button className="grow" aria-pressed={live.screen === 'black'} onClick={() => call('screen', { mode: 'black' })}>Black<kbd>B</kbd></button>

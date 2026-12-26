@@ -22,6 +22,8 @@ export class SlideView {
   private front = 0
   private words = ''
   private bgNow = ''
+  private notice: HTMLElement
+  private noticeNow = ''
   private frame: Frame | null = null
 
   constructor(private root: HTMLElement, private fade = true) {
@@ -32,6 +34,7 @@ export class SlideView {
     this.big.className = 'sv-big'
     this.mark = root.appendChild(document.createElement('img'))
     this.mark.className = 'sv-mark'
+    this.notice = el('sv-notice', root)
     for (const i of [this.big, this.mark]) { i.alt = ''; i.onerror = () => { i.style.display = 'none' } }
   }
 
@@ -68,6 +71,13 @@ export class SlideView {
       top: logo.corner[0] === 't' ? '4%' : 'auto', bottom: logo.corner[0] === 'b' ? '4%' : 'auto',
       left: logo.corner[1] === 'l' ? '2.5%' : 'auto', right: logo.corner[1] === 'r' ? '2.5%' : 'auto',
     })
+
+    const notice = f.notice ?? ''
+    if (notice !== this.noticeNow) {
+      this.noticeNow = notice
+      this.notice.textContent = notice
+      this.notice.classList.toggle('in', !!notice)
+    }
   }
 
   redraw() { if (this.frame) this.update(this.frame) }

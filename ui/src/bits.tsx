@@ -24,11 +24,11 @@ export function Monitor({ frame, label }: { frame: Frame; label: string }) {
   return <div className="monitor" ref={host} role="img" aria-label={label} />
 }
 
-export function frameOf(deck: Deck | null, screen: Live['screen'], themes: Theme[], s: Settings, slide?: Slide): Frame {
+export function frameOf(deck: Deck | null, screen: Live['screen'], themes: Theme[], s: Settings, slide?: Slide, notice: string | null = null): Frame {
   const id = deck?.kind === 'song' ? s.songTheme : s.theme
   return {
     revision: 0, screen, kind: deck?.kind ?? 'scripture', slide: slide ?? deck?.slides[deck.index] ?? null, next: null, title: deck?.title ?? '', position: 0, total: 0,
-    theme: themes.find((t) => t.id === id) ?? themes[0], logo: s.logo,
+    theme: themes.find((t) => t.id === id) ?? themes[0], logo: s.logo, notice,
   }
 }
 

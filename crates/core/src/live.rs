@@ -53,6 +53,8 @@ pub struct Live {
     pub live: Option<Deck>,
     pub screen: Screen,
     pub revision: u64,
+    /// A notice banner, shown over whatever else is on screen until cleared. Never replaces `live`.
+    pub notice: Option<String>,
 }
 
 /// Exactly what an output window needs, and nothing more.
@@ -68,6 +70,7 @@ pub struct Frame {
     pub total: usize,
     pub theme: Theme,
     pub logo: Logo,
+    pub notice: Option<String>,
 }
 
 impl Live {
@@ -125,6 +128,12 @@ impl Live {
         self.touch();
     }
 
+    /// A notice sits over whatever is already live; it never touches `live` or `screen`.
+    pub fn set_notice(&mut self, text: Option<String>) {
+        self.notice = text;
+        self.touch();
+    }
+
     pub fn frame(&self, theme: &Theme, logo: &Logo) -> Frame {
         let d = self.live.as_ref();
         Frame {
@@ -138,6 +147,7 @@ impl Live {
             total: d.map(|d| d.slides.len()).unwrap_or(0),
             theme: theme.clone(),
             logo: logo.clone(),
+            notice: self.notice.clone(),
         }
     }
 }
@@ -183,6 +193,21 @@ mod tests {
         l.toggle_screen(Screen::Logo);
         l.step(1);
         assert_eq!(l.screen, Screen::Show);
+    }
+
+    #[test]
+    fn a_notice_sits_over_the_live_slide_without_replacing_it() {
+        let mut l = Live::default();
+        l.put_live(deck(3));
+        l.toggle_screen(Screen::Black);
+        l.set_notice(Some("Choir practice moves to Thursday".into()));
+        let f = l.frame(&Theme::default(), &Logo::default());
+        assert_eq!(f.notice.as_deref(), Some("Choir practice moves to Thursday"));
+        // Setting or clearing a notice is not a "move": it leaves the slide and the black screen alone.
+        assert_eq!(f.screen, Screen::Black);
+        assert!(f.slide.is_some());
+        l.set_notice(None);
+        assert!(l.frame(&Theme::default(), &Logo::default()).notice.is_none());
     }
 
     #[test]

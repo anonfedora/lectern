@@ -108,13 +108,22 @@ pub fn show_image(app: AppHandle, s: S, path: String, title: String, credit: Opt
     Ok(())
 }
 
+/// Notices never take over the screen: shown live, they become a banner over whatever is already there.
 #[tauri::command]
 pub fn show_text(app: AppHandle, s: S, title: String, body: String, live: bool) -> Out<()> {
     let sl: Vec<Slide> = body.replace("\r\n", "\n").split("\n\n").map(str::trim).filter(|b| !b.is_empty()).map(|b| Slide { body: b.into(), label: title.clone(), ..Default::default() }).collect();
     if sl.is_empty() { return Err(Fail("Write something to show first.".into())); }
-    put(&app, &s, Deck { kind: Kind::Text, title: title.clone(), slides: sl, index: 0, source: json!({"text": title}) }, live);
+    if live {
+        let text = sl.iter().map(|s| s.body.as_str()).collect::<Vec<_>>().join("   ·   ");
+        lock(&s.live).set_notice(Some(text));
+        s.publish(&app);
+    } else {
+        put(&app, &s, Deck { kind: Kind::Text, title: title.clone(), slides: sl, index: 0, source: json!({"text": title}) }, false);
+    }
     Ok(())
 }
+#[tauri::command]
+pub fn notice_hide(app: AppHandle, s: S) { lock(&s.live).set_notice(None); s.publish(&app); }
 
 #[tauri::command]
 pub fn preview_go(app: AppHandle, s: S, index: usize) { lock(&s.live).preview_go(index); s.publish(&app); }
