@@ -172,7 +172,13 @@ Being free to download doesn't make a text free to project or share. Check each 
 
 These builds aren't signed with a paid developer certificate — that's an Apple Developer Program membership ($99/year) for macOS and a code-signing certificate for Windows, neither of which this project currently has. Without them:
 
-- **macOS**: Gatekeeper calls it "unidentified developer." Right-click (or Control-click) the app and choose **Open**, then confirm — only needed the first time. (The app is still minimally signed well enough to run at all on Apple Silicon; it just isn't signed by an identified developer.)
+- **macOS**: Gatekeeper says *"Lectern is damaged and can't be opened"* — this isn't really damage, it's what an unsigned app with no notarization ticket looks like once opened from a browser download, and (since macOS Sequoia) right-click → Open no longer offers a way past it. Open **Terminal** and run:
+
+  ```sh
+  xattr -cr /Applications/Lectern.app
+  ```
+
+  (drag `Lectern.app` from Finder into the Terminal window after typing `xattr -cr ` with a trailing space, if it's somewhere other than `/Applications`). This only removes the quarantine flag on this one app — it doesn't touch Gatekeeper or System Integrity Protection for anything else. Then open Lectern normally.
 - **Windows**: SmartScreen says "Windows protected your PC." Click **More info**, then **Run anyway**.
 - **Linux**: no warning either way — install the `.deb` normally, or `chmod +x` the `.AppImage` and run it.
 
