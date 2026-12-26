@@ -21,3 +21,5 @@ ureq = { version = "3", features = ["json"] }
 keepawake = "0.5"
 url = "2"
 getrandom = "0.3"
+tar = "0.4"
+bzip2 = "0.6"

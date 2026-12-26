@@ -5,6 +5,7 @@ mod listener;
 mod outputs;
 mod pictures;
 mod songs_online;
+mod speech_model;
 mod stream;
 
 use lectern_core::{bible::Bible, live::Live, service::{Library, Service}, songs::Songs, store, store::Settings};
@@ -110,7 +111,7 @@ fn main() {
             commands::service_export, commands::service_import, commands::service_print, stream::stream_get, stream::stream_save, stream::stream_scene, commands::media_add, commands::toggle_fullscreen, commands::notice_hide,
             pictures::pictures_search, pictures::picture_get, songs_online::hymns_search_online,
             outputs::frame, outputs::pulse, outputs::outputs, outputs::output_open, outputs::output_close, outputs::web_show, outputs::web_hide,
-            listener::listen_start, listener::listen_stop, listener::inputs,
+            listener::listen_start, listener::listen_stop, listener::inputs, speech_model::model_download, speech_model::model_status,
         ])
         .run(tauri::generate_context!())
         .expect("Lectern could not start");

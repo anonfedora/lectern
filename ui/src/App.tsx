@@ -14,6 +14,7 @@ export type Heard = { reference: Reference; label: string; live: boolean; sure: 
 export type Ctx = {
   boot: Boot; settings: Settings; live: Live; outputs: Outputs; service: Service; listening: Listen
   save: (s: Partial<Settings>) => void; setService: (s: Service) => void; add: (i: NewItem, end?: boolean) => void; chosen: number | undefined; choose: (id: number | undefined) => void; setVersions: (v: Version[]) => void
+  setSpeechReady: (speechReady: boolean, hausaReady: boolean) => void
   run: <T>(p: Promise<T>) => Promise<T | undefined>; say: (m: string, bad?: boolean) => void
 }
 type DistributiveOmit<T, K extends keyof any> = T extends any ? Omit<T, K> : never
@@ -112,6 +113,7 @@ export function App() {
   const ctx: Ctx = {
     boot, settings, live, outputs, service, listening, save, setService, run, say,
     setVersions: (versions) => setBoot({ ...boot, versions }),
+    setSpeechReady: (speechReady, hausaReady) => setBoot({ ...boot, speechReady, hausaReady }),
     add, chosen, choose,
   }
   const on = listening.state === 'on'

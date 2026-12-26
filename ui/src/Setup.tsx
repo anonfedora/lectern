@@ -1,13 +1,28 @@
 import { useEffect, useState } from 'react'
+import { listen } from '@tauri-apps/api/event'
 import { open as pick } from '@tauri-apps/plugin-dialog'
 import { call, type Version } from './api'
 import type { Ctx } from './App'
 import { Field, Switch } from './bits'
 
-export function Setup({ boot, settings, outputs, listening, save, run, say, setVersions, done }: Ctx & { done: () => void }) {
+export function Setup({ boot, settings, outputs, listening, save, run, say, setVersions, setSpeechReady, done }: Ctx & { done: () => void }) {
   const [inputs, setInputs] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
+  const [downloading, setDownloading] = useState<{ hausa: boolean; fraction: number } | null>(null)
   useEffect(() => { run(call<{ names: string[] }>('inputs')).then((i) => i && setInputs(i.names)) }, [])
+  useEffect(() => {
+    const un = listen<{ hausa: boolean; fraction: number }>('model-download', (e) => setDownloading((d) => d && d.hausa === e.payload.hausa ? { ...d, fraction: e.payload.fraction } : d))
+    return () => { un.then((f) => f()) }
+  }, [])
+  const download = async (hausa: boolean) => {
+    setDownloading({ hausa, fraction: 0 })
+    const ok = await run(call('model_download', { hausa }))
+    setDownloading(null)
+    if (ok === undefined) return
+    const status = await run(call<[boolean, boolean]>('model_status'))
+    if (status) setSpeechReady(status[0], status[1])
+    say(`${hausa ? 'Hausa and English' : 'English'} speech model ready.`)
+  }
   const others = outputs.displays.filter((d) => !d.main)
   const show = (kind: 'projector' | 'stage', display: string) => {
     if (display === '') return run(call('output_close', { kind })).then(() => save({ [kind]: null }))
@@ -32,8 +47,10 @@ export function Setup({ boot, settings, outputs, listening, save, run, say, setV
       <section>
         <h2>Listening</h2>
         <Field label="Language spoken" hint="Hausa is new and less exact. Verses heard in Hausa always wait under Ready for you to check."><select value={settings.hausaSpeech ? 'both' : 'english'} onChange={async (e) => { if (listening.state !== 'off') await run(call('listen_stop')); save({ hausaSpeech: e.target.value === 'both' }) }}><option value="english">English (quickest)</option><option value="both">Hausa and English</option></select></Field>
-        {settings.hausaSpeech && !boot.hausaReady && <p className="warn">The Hausa speech model isn’t installed yet. Run “npm run hausa-voice” once, then restart Lectern.</p>}
-        {!settings.hausaSpeech && !boot.speechReady && <p className="warn">The speech model isn’t installed yet. Run “npm run speech-model” once, then restart Lectern.</p>}
+        {settings.hausaSpeech && !boot.hausaReady && (downloading?.hausa ? <DownloadBar label="Downloading the Hausa and English model (365 MB)…" fraction={downloading.fraction} /> :
+          <p className="warn">The Hausa speech model isn’t installed yet. <button onClick={() => download(true)}>Download it (365 MB)</button></p>)}
+        {!settings.hausaSpeech && !boot.speechReady && (downloading && !downloading.hausa ? <DownloadBar label="Downloading the English model (71 MB)…" fraction={downloading.fraction} /> :
+          <p className="warn">The speech model isn’t installed yet. <button onClick={() => download(false)}>Download it (71 MB)</button></p>)}
         <Field label="Listen to" hint="A cable from the mixer hears far better than a microphone in the room."><select value={settings.microphone ?? ''} onChange={(e) => save({ microphone: e.target.value || null })}><option value="">This computer’s usual input</option>{inputs.map((i) => <option key={i}>{i}</option>)}</select></Field>
         <button onClick={() => run(call(listening.state === 'on' ? 'listen_stop' : 'listen_start'))}>{listening.state === 'on' ? 'Stop the test' : 'Test it: say “Psalm twenty three, verse one”'}</button>
         <Switch label="Put heard verses straight on screen" hint="Off: they wait under Ready until you show them." on={settings.autoLive} set={(autoLive) => save({ autoLive })} />
@@ -54,3 +71,7 @@ export function Setup({ boot, settings, outputs, listening, save, run, say, setV
     </main>
   )
 }
+
+const DownloadBar = ({ label, fraction }: { label: string; fraction: number }) => (
+  <div className="warn"><p>{label}</p><div className="progress"><span style={{ width: `${Math.round(fraction * 100)}%` }} /></div></div>
+)

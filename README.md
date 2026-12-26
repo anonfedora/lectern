@@ -9,9 +9,11 @@ Runs on macOS, Windows and Linux. Built with Rust, Tauri 2 and React.
 
 Installers for macOS, Windows and Linux are on the [Releases page](../../releases/latest) — a `.dmg`, `.msi` and `.deb`/`.AppImage`. These builds aren't signed (see [Signing](#signing) below), so your computer will ask you to confirm the first time.
 
+Open Setup after installing: it'll ask to download the speech model (71 MB for English, 365 MB for Hausa and English) right there, with a progress bar — no separate install step, no command line. Bibles and the listening program are already inside the installer.
+
 ## Start
 
-You need [Rust](https://rustup.rs), [Node 22+](https://nodejs.org), and the [Tauri system requirements](https://v2.tauri.app/start/prerequisites/) (on a Mac: `xcode-select --install`).
+For building from source (not needed if you just downloaded an installer above): you need [Rust](https://rustup.rs), [Node 22+](https://nodejs.org), and the [Tauri system requirements](https://v2.tauri.app/start/prerequisites/) (on a Mac: `xcode-select --install`).
 
 ```sh
 npm install

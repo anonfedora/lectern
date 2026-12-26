@@ -36,7 +36,7 @@ Turns on a transparent overlay page (an address you paste into an OBS Browser so
 ## Setup
 
 - **Screens**: choose which connected display is the projector, and which (if any) is the stage monitor (large words, the next slide, and a clock — for the preacher and musicians, never the congregation).
-- **Listening**: English alone answers soonest; "Hausa and English" uses a different, bigger model for both, slower but needed for Hausa. Choose which input hears you — a cable from the mixer always beats a room microphone, built-in laptop mics worst of all. "Put heard verses straight on screen" sends confident matches live by themselves; unsure ones (Hausa heard by sound, or a quoted verse) always wait for you.
+- **Listening**: English alone answers soonest; "Hausa and English" uses a different, bigger model for both, slower but needed for Hausa. If the model for the one you've chosen isn't downloaded yet, Setup shows a button for it right there (71 MB for English, 365 MB for Hausa and English) with a progress bar — it's ready to use the moment it finishes, no restart needed. Choose which input hears you — a cable from the mixer always beats a room microphone, built-in laptop mics worst of all. "Put heard verses straight on screen" sends confident matches live by themselves; unsure ones (Hausa heard by sound, or a quoted verse) always wait for you.
 - **Bibles**: the versions on this computer, and importing more (Zefania, OSIS, OpenSong, USFM) — check you're allowed to project a translation before adding it.
 - **Interface**: text size for the operator window itself (takes effect immediately, remembered next launch), and the song-credit switch described above.
 
