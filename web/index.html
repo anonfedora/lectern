@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lectern</title>
+<meta name="description" content="Church presentation that listens. Say a Bible reference out loud and the verse is ready, or already on screen.">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lectern">
+<meta property="og:description" content="Church presentation that listens. Say a Bible reference out loud and the verse is ready, or already on screen.">
+<meta property="og:image" content="img/hero.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lectern">
+<meta name="twitter:description" content="Church presentation that listens. Say a Bible reference out loud and the verse is ready, or already on screen.">
+<meta name="twitter:image" content="img/hero.png">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600&family=Gentium+Book+Plus:wght@400;600&family=JetBrains+Mono:wght@500&display=swap');
+
+:root{
+  --bg:#121212; --surface:#1a1a1a; --raised:#242424; --border:#454545;
+  --text:#f5f5f5; --text-muted:#b8b8b8; --heading:#ffffff;
+  --accent:#f2c14e; --accent-ink:#141414;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f7f5f0; --surface:#ffffff; --raised:#efebe1;
+    --border:#ddd6c4; --text:#2a2118; --text-muted:#6e6456; --heading:#1a1510;
+    --accent:#8a2f1d; --accent-ink:#ffffff;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#f7f5f0; --surface:#ffffff; --raised:#efebe1;
+  --border:#ddd6c4; --text:#2a2118; --text-muted:#6e6456; --heading:#1a1510;
+  --accent:#8a2f1d; --accent-ink:#ffffff;
+}
+:root[data-theme="dark"]{
+  --bg:#121212; --surface:#1a1a1a; --raised:#242424; --border:#454545;
+  --text:#f5f5f5; --text-muted:#b8b8b8; --heading:#ffffff;
+  --accent:#f2c14e; --accent-ink:#141414;
+}
+
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:'Fira Sans',system-ui,-apple-system,sans-serif;
+  font-size:16px; line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2{font-family:'Gentium Book Plus',Georgia,serif; color:var(--heading); margin:0; font-weight:600}
+.mono{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+a{color:var(--accent)}
+
+main{max-width:680px; margin:0 auto; padding:64px 24px 48px}
+
+.eyebrow{font-size:13px; color:var(--text-muted); letter-spacing:.04em; text-transform:uppercase}
+h1{font-size:clamp(32px,6vw,44px); margin-top:10px}
+p.lead{color:var(--text-muted); font-size:17.5px; max-width:52ch; margin:16px 0 0}
+
+.start{
+  margin:32px 0 8px; padding:18px 20px; border:1px solid var(--border); border-radius:12px;
+  background:var(--surface);
+}
+.start pre{margin:0; padding:0; background:none; overflow-x:auto}
+.start code{font-size:13.5px; line-height:1.7; color:var(--text)}
+.start .comment{color:var(--text-muted)}
+.note{font-size:13px; color:var(--text-muted); margin-top:12px; max-width:56ch}
+
+ul.plain{margin:30px 0; padding-left:0; list-style:none; display:flex; flex-direction:column; gap:12px}
+ul.plain li{padding-left:20px; position:relative; max-width:56ch; color:var(--text)}
+ul.plain li::before{content:""; position:absolute; left:2px; top:9px; width:6px; height:6px; border-radius:50%; background:var(--accent)}
+ul.plain .sub{color:var(--text-muted); font-size:14.5px}
+
+figure{margin:40px 0 0; border-radius:12px; overflow:hidden; border:1px solid var(--border); background:var(--surface)}
+figure img{display:block; width:100%}
+figcaption{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace; font-size:11px; color:var(--text-muted); text-align:center; padding:10px; background:var(--surface)}
+
+.pair{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:40px}
+.pair figure{margin-top:0}
+@media (max-width:560px){ .pair{grid-template-columns:1fr} }
+
+.langs{margin-top:40px; border:1px solid var(--border); border-radius:12px; overflow:hidden; background:var(--surface)}
+.langs table{width:100%; border-collapse:collapse; font-size:14.5px}
+.langs th{text-align:left; padding:12px 16px; background:var(--raised); color:var(--text-muted); font-weight:500; font-size:12.5px; letter-spacing:.03em; text-transform:uppercase}
+.langs td{padding:10px 16px; border-top:1px solid var(--border)}
+
+.sw h2{font-size:13px; color:var(--text-muted); font-weight:500; letter-spacing:.03em; text-transform:uppercase; margin:48px 0 14px}
+.sw ul{display:flex; flex-wrap:wrap; gap:8px; padding:0; margin:0; list-style:none}
+.sw li{font-size:13.5px; padding:6px 12px; border:1px solid var(--border); border-radius:20px; color:var(--text-muted)}
+
+footer{max-width:680px; margin:0 auto; padding:40px 24px 48px; font-size:13px; color:var(--text-muted); border-top:1px solid var(--border)}
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow mono">church presentation · v0.1.0</div>
+  <h1>Lectern</h1>
+  <p class="lead">Church presentation that listens. Say "John chapter three, verse sixteen" and the verse is ready, or already on screen. Runs on macOS, Windows and Linux.</p>
+
+  <div class="start">
+    <pre><code><span class="comment"># clone it, then</span>
+npm install
+npm run setup    <span class="comment"># Bibles, speech model, listening program</span>
+npm run dev      <span class="comment"># run it</span></code></pre>
+  </div>
+  <p class="note">Needs <a href="https://rustup.rs">Rust</a> and <a href="https://nodejs.org">Node 22+</a>. Nothing is uploaded, and nothing needs the internet once set up.</p>
+
+  <ul class="plain">
+    <li>Hears a spoken reference in English or Hausa and has the verse ready in about a quarter second<div class="sub">or type it — <span class="mono">/</span> or <span class="mono">⌘K</span> finds a verse by reference or by words you remember</div></li>
+    <li>Plan a whole service — hymns, readings, prayers, headings, who leads and how long<div class="sub">starts from a template or an earlier service, and saves itself as you go</div></li>
+    <li>The projector finds its own screen and fills it, full size, without ever touching what the operator is doing<div class="sub">unplug the cable mid-service and it comes back on its own when it's plugged in again</div></li>
+    <li>Make it match your church — colours, lettering, a logo in the corner</li>
+    <li>Streams to OBS: a words overlay, and scene switching over obs-websocket</li>
+  </ul>
+
+  <figure>
+    <img src="img/hero.png" alt="The operator window: a verse ready on the left, live on the right, with earlier verses it heard below">
+    <figcaption>a verse heard, made ready, and put on screen</figcaption>
+  </figure>
+
+  <div class="pair">
+    <figure>
+      <img src="img/plan.png" alt="Planning a Sunday service: opening, worship and the Word, with times and who leads each part">
+      <figcaption>plan a service</figcaption>
+    </figure>
+    <figure>
+      <img src="img/look.png" alt="Choosing a look for scripture: background, lettering, size, and the church logo in a corner">
+      <figcaption>make it match your church</figcaption>
+    </figure>
+  </div>
+
+  <div class="langs">
+    <table>
+      <tr><th>English</th><th>Hausa</th></tr>
+      <tr><td>John three sixteen</td><td>Yohanna sura ta uku aya ta goma sha shida</td></tr>
+      <tr><td>Next verse / previous verse</td><td>Aya ta gaba / aya ta baya</td></tr>
+      <tr><td>Read in Hausa / read in King James</td><td>Karanta da Hausa / karanta a Turanci</td></tr>
+    </table>
+  </div>
+  <figure>
+    <img src="img/hausa.png" alt="A verse shown in English and Hausa together, side by side on the projector">
+    <figcaption>two languages, one screen</figcaption>
+  </figure>
+
+  <div class="sw">
+    <h2>Free files it imports</h2>
+    <ul>
+      <li>Zefania XML</li><li>OSIS XML</li><li>OpenSong Bible</li><li>USFM</li>
+      <li>OpenSong songs</li><li>OpenLyrics</li><li>ChordPro</li><li>plain text</li>
+    </ul>
+  </div>
+</main>
+<footer>Lectern &middot; built for churches that would rather look up than down at a laptop</footer>
+</body>
+</html>

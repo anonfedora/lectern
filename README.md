@@ -3,6 +3,8 @@
 Church presentation that listens. Say "John chapter three, verse sixteen" and the verse is ready, or already on screen.
 Runs on macOS, Windows and Linux. Built with Rust, Tauri 2 and React.
 
+![The operator window with a verse ready and live, side by side](design/Lectern%20church%20presentation%20app-png/Service%20verse%20on%20screen.png)
+
 ## Start
 
 You need [Rust](https://rustup.rs), [Node 22+](https://nodejs.org), and the [Tauri system requirements](https://v2.tauri.app/start/prerequisites/) (on a Mac: `xcode-select --install`).
@@ -24,6 +26,17 @@ To rehearse with a recorded sermon: `LECTERN_WAV=/path/to/sermon.wav npm run dev
 
 Press **Plan**, then **New service**. Start from a template, an earlier service or a blank page. Add hymns, readings, prayers and headings, who leads and how long. It saves by itself. "Save as a file to share" makes a `.lectern` file for another computer, and "Print or PDF" makes a page for the pastor and choir.
 
+<table>
+<tr>
+<td width="50%"><img src="design/Lectern%20church%20presentation%20app-png/Plan%20a%20service.png" alt="Planning a Sunday service: opening, worship and the Word, with times and who leads each part"></td>
+<td width="50%"><img src="design/Lectern%20church%20presentation%20app-png/Look%20themes%20and%20logo.png" alt="Choosing a look for scripture: background, lettering, size, and the church logo in a corner"></td>
+</tr>
+<tr>
+<td align="center"><sub>Plan a service, from a template or a blank page</sub></td>
+<td align="center"><sub>Make it match your church: colours, lettering, logo</sub></td>
+</tr>
+</table>
+
 ## Say it or type it
 
 | English | Hausa |
@@ -36,6 +49,8 @@ Press **Plan**, then **New service**. Start from a template, an earlier service 
 
 Hooks are optional: "bude" works like "buɗe". Next, previous and translation are voice only. To listen in Hausa, choose Setup, Language spoken, Hausa and English. Next and previous by voice need "Put heard verses straight on screen" turned on.
 
+<img src="design/Lectern%20church%20presentation%20app-png/English%20and%20Hausa.png" alt="A verse shown in English and Hausa together, side by side on the projector" width="560">
+
 ## Keys
 
 | Key | Does |
@@ -44,27 +59,83 @@ Hooks are optional: "bude" works like "buɗe". Next, previous and translation ar
 | `Enter` in the search box | Put it on screen |
 | `←` `→` | Previous or next slide |
 | `B` `C` `L` | Black, clear words, logo. Press again to undo |
+| `F11` | Fullscreen the operator window |
+| `⌘+` `⌘-` (`Ctrl` on Windows/Linux) | Make the operator window's own text bigger or smaller |
 | Click / double-click | Get ready / show |
+
+The projector always fills its own screen on its own, full size, whatever the operator window is doing — see below.
 
 ## How it fits together
 
+```mermaid
+flowchart LR
+    mic(["🎙 mic / mixer"]) --> listen["crates/listen<br/>own process, offline"]
+    listen -. "partial · final · level · error" .-> core
+
+    subgraph app["src-tauri — Rust app"]
+        core["lectern-core"]
+    end
+
+    operator["operator window<br/>React"] <--> app
+    app --> projector["projector window"]
+    app --> stage["stage window"]
+    app --> stream["crates/stream"]
+    stream --> overlay["overlay page<br/>in OBS"]
+    stream --> obsws["obs-websocket<br/>scene control"]
+
+    core --- bible[("bible.db built in<br/>+ bibles.db imported")]
+    core --- songsdb[("songs.db")]
+    core --- services[("services/*.json")]
+    core --- settings[("settings.json<br/>stream.json · live.json")]
 ```
-crates/core     Bible, songs, reference parsing, live state, importers. No UI. All the tests.
-crates/listen   The listening program. A separate process, so a crash never reaches the projector.
-src-tauri       Windows, screens, commands, picture search.
-crates/stream   Words and scene changes for OBS.
-ui              index.html operator · output.html projector (no React) · stage.html
-scripts         Downloads and builds
-```
+
+| Part | Job |
+|---|---|
+| `crates/core` | Bible, songs, reference parsing, live state, importers. No UI. Holds all the tests |
+| `crates/listen` | The listening program. A separate process, so a crash never reaches the projector |
+| `src-tauri` | Windows, screens, picture search. Thin — logic lives in `core` |
+| `crates/stream` | Words and scene changes for OBS. Never blocks, so OBS trouble can't slow the projector |
+| `ui` operator · `output.html` projector · `stage.html` | `index.html` is what the operator sees; the other two only draw the `Frame` they're given |
+| `scripts` | Downloads and builds |
+
+Full details, including how a verse goes from speech to screen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 What keeps it steady:
 
 - The projector page holds no logic. It draws the frame it is given.
+- The operator's own screen stays untouched: the projector opens on whichever screen the operator isn't using, filling it without ever stealing focus or (on a Mac) opening a new Space.
+- If a screen is unplugged and plugged back in, or the projector page stops answering for 30 seconds, it's put back where it belongs and reloaded automatically.
 - If the listener dies it restarts, up to five times, while the slide stays up.
-- If the projector page stops answering for 30 seconds it is reloaded with the same slide.
 - Live state is saved after every change and comes back after a crash or power cut.
 - Audio is dropped, never queued, if the computer falls behind, so memory stays flat.
 - The computer is kept awake while the projector is open.
+
+## Around the app
+
+<table>
+<tr>
+<td width="33%"><img src="design/Lectern%20church%20presentation%20app-png/Setup.png" alt="Setup screen: language, Bible texts, speech model and inputs"></td>
+<td width="33%"><img src="design/Lectern%20church%20presentation%20app-png/Songs.png" alt="Song library with search, and a song's slides split out"></td>
+<td width="33%"><img src="design/Lectern%20church%20presentation%20app-png/Stage%20screen.png" alt="The stage monitor: what leads and musicians see, separate from the projector"></td>
+</tr>
+<tr>
+<td align="center"><sub>Setup: Bibles, speech, inputs</sub></td>
+<td align="center"><sub>Songs, imported or typed</sub></td>
+<td align="center"><sub>A confidence monitor for the stage</sub></td>
+</tr>
+<tr>
+<td width="33%"><img src="design/Lectern%20church%20presentation%20app-png/Stream%20with%20OBS.png" alt="Streaming setup: an overlay in OBS and scene switching over obs-websocket"></td>
+<td width="33%"><img src="design/Lectern%20church%20presentation%20app-png/Pictures%20and%20web%20pages.png" alt="Searching free-to-use pictures, and showing a web page on the projector"></td>
+<td width="33%"><img src="design/Lectern%20church%20presentation%20app-png/Words%20notices.png" alt="A typed notice or announcement, shown as its own slide"></td>
+</tr>
+<tr>
+<td align="center"><sub>Stream to OBS, scenes and all</sub></td>
+<td align="center"><sub>Free pictures, or a web page</sub></td>
+<td align="center"><sub>Notices and announcements</sub></td>
+</tr>
+</table>
+
+More screenshots are in [`design/`](design).
 
 ## Free files it can import
 
