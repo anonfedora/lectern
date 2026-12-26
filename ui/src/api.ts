@@ -13,7 +13,7 @@ export type Background = { kind: 'color'; color: string } | { kind: 'gradient'; 
 export type Theme = { id: string; name: string; background: Background; font: string; text: string; accent: string; align: string; position: string; maxSize: number; shadow: boolean; builtIn: boolean }
 export type Logo = { path: string | null; watermark: boolean; corner: string; size: number; opacity: number }
 export type Frame = { revision: number; screen: Screen; kind: Kind; slide: Slide | null; next: Slide | null; title: string; position: number; total: number; theme: Theme; logo: Logo; notice: string | null }
-export type Settings = { version: string; secondVersion: string | null; bilingual: boolean; theme: string; songTheme: string; customThemes: Theme[]; logo: Logo; autoLive: boolean; projector: string | null; stage: string | null; microphone: string | null; hausaSpeech: boolean; setupDone: boolean; uiZoom: number }
+export type Settings = { version: string; secondVersion: string | null; bilingual: boolean; theme: string; songTheme: string; customThemes: Theme[]; logo: Logo; autoLive: boolean; projector: string | null; stage: string | null; microphone: string | null; hausaSpeech: boolean; setupDone: boolean; uiZoom: number; requireSongCredit: boolean }
 export type Song = { id: number; title: string; number: string | null; book: string | null; language: string; author: string | null; copyright: string | null; lyrics: string }
 export type Item = { id: number; label?: string | null; leader?: string | null; minutes?: number | null; note?: string | null } & (
   | { kind: 'scripture'; query: string } | { kind: 'song'; song: number; title: string; number: string | null } | { kind: 'image'; title: string; path: string; credit: string | null }

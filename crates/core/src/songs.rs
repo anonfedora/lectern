@@ -19,6 +19,14 @@ pub struct Song {
     pub lyrics: String,
 }
 
+impl Song {
+    /// Someone is named, either as the one who wrote it or the one who holds the rights to it.
+    pub fn is_credited(&self) -> bool {
+        let filled = |s: &Option<String>| s.as_deref().is_some_and(|x| !x.trim().is_empty());
+        filled(&self.author) || filled(&self.copyright)
+    }
+}
+
 pub struct Songs { db: Connection }
 
 impl Songs {
@@ -171,6 +179,79 @@ pub fn slides(lyrics: &str, max_lines: usize) -> Vec<Slide> {
     out
 }
 
+fn part_name(word: &str) -> &'static str {
+    match word {
+        "verse" => "Verse", "chorus" => "Chorus", "pre-chorus" | "prechorus" => "Pre-Chorus",
+        "bridge" => "Bridge", "intro" => "Intro", "outro" => "Outro", "refrain" => "Refrain", "tag" => "Tag", "ending" => "Ending",
+        _ => "",
+    }
+}
+
+/// Recognises a line such as "CHORUS", "Verse 2:" or "pre-chorus" as a part name, whatever its case or spacing.
+fn as_header(line: &str) -> Option<String> {
+    let t = line.trim();
+    if t.is_empty() || t.len() > 20 || t.starts_with('[') { return None; }
+    let low = t.trim_end_matches(':').trim().to_lowercase();
+    let split = low.find(|c: char| c.is_ascii_digit()).unwrap_or(low.len());
+    let (word, num) = low.split_at(split);
+    let name = part_name(word.trim().replace(' ', "-").as_str());
+    if name.is_empty() { return None; }
+    let num = num.trim();
+    Some(if num.is_empty() { name.into() } else { format!("{name} {num}") })
+}
+
+/// Turns loosely formatted pasted lyrics into Lectern's own convention: a blank line between
+/// slides, and a recognised part name alone on its own line in [Brackets]. Safe to run twice.
+pub fn tidy(lyrics: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    let blank = |out: &Vec<String>| out.last().is_some_and(|l| !l.is_empty());
+    for raw in lyrics.replace("\r\n", "\n").lines() {
+        let line = raw.trim();
+        if line.is_empty() { if blank(&out) { out.push(String::new()); } continue; }
+        match as_header(line) {
+            Some(name) => { if blank(&out) { out.push(String::new()); } out.push(format!("[{name}]")); }
+            None => out.push(line.to_string()),
+        }
+    }
+    while out.last().is_some_and(|l| l.is_empty()) { out.pop(); }
+    while out.first().is_some_and(|l| l.is_empty()) { out.remove(0); }
+    out.join("\n")
+}
+
+/// A song as the open-hymnal.catalog.v1 format (amdartdev/opensongbook) describes it: public-domain
+/// or openly licensed, with a verified source for each one. Fetching the JSON itself is src-tauri's
+/// job; turning it into a `Song` is logic, so it lives here.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineVerse { pub tag: String, pub label: String, pub clean_lyrics: String }
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineSong {
+    pub title: String,
+    #[serde(default)] pub authors: Vec<String>,
+    #[serde(default)] pub license: String,
+    #[serde(default)] pub source: String,
+    #[serde(default)] pub verse_order: Option<Vec<String>>,
+    pub verses: Vec<OnlineVerse>,
+}
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineCollection { pub title: String, pub songs: Vec<OnlineSong> }
+
+/// However the words repeat, always with a real credit: a licence and, where the catalogue has
+/// one, the historical source too.
+pub fn from_online(o: &OnlineSong) -> Song {
+    let order: Vec<&OnlineVerse> = match &o.verse_order {
+        Some(seq) => seq.iter().filter_map(|tag| o.verses.iter().find(|v| &v.tag == tag)).collect(),
+        None => o.verses.iter().collect(),
+    };
+    let lyrics = order.iter().map(|v| format!("[{}]\n{}", v.label, v.clean_lyrics.trim())).collect::<Vec<_>>().join("\n\n");
+    let author = (!o.authors.is_empty()).then(|| o.authors.join(", "));
+    let license = if o.license.is_empty() { "Public domain".into() } else { o.license.clone() };
+    let copyright = Some(if o.source.is_empty() { license } else { format!("{license} — {}", o.source) });
+    Song { title: o.title.clone(), author, copyright, lyrics, language: "English".into(), ..Default::default() }
+}
+
 /// A few hymns whose words are long out of copyright, so the library isn't empty on day one.
 fn starter() -> Vec<Song> {
     let h = |title: &str, author: &str, lyrics: &str| Song { title: title.into(), author: Some(author.into()), copyright: Some("Public domain".into()), language: "English".into(), lyrics: lyrics.into(), ..Default::default() };
@@ -185,6 +266,48 @@ fn starter() -> Vec<Song> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn from_online_repeats_the_chorus_where_verse_order_says_to_and_always_credits_it() {
+        let json = r#"{
+            "title": "Test Hymn", "authors": ["Someone, 1800"], "license": "Public Domain", "source": "An Old Hymnal (1800)",
+            "verseOrder": ["V1", "C", "V2", "C"],
+            "verses": [
+                {"tag": "V1", "label": "Verse 1", "cleanLyrics": "First verse line"},
+                {"tag": "C", "label": "Chorus", "cleanLyrics": "Sing it out"},
+                {"tag": "V2", "label": "Verse 2", "cleanLyrics": "Second verse line"}
+            ]
+        }"#;
+        let o: OnlineSong = serde_json::from_str(json).unwrap();
+        let s = from_online(&o);
+        assert_eq!(s.author.as_deref(), Some("Someone, 1800"));
+        assert_eq!(s.copyright.as_deref(), Some("Public Domain — An Old Hymnal (1800)"));
+        let sl = slides(&s.lyrics, 4);
+        assert_eq!(sl.iter().map(|x| x.label.as_str()).collect::<Vec<_>>(), ["Verse 1", "Chorus", "Verse 2", "Chorus"]);
+        assert_eq!(sl[1].body, "Sing it out");
+        assert_eq!(sl[3].body, "Sing it out");
+    }
+
+    #[test]
+    fn is_credited_needs_an_author_or_a_copyright_not_both_and_not_blank_ones() {
+        let base = Song { title: "Rahama".into(), ..Default::default() };
+        assert!(!base.is_credited());
+        assert!(!Song { author: Some("   ".into()), ..base.clone() }.is_credited());
+        assert!(Song { author: Some("KaeStrings".into()), ..base.clone() }.is_credited());
+        assert!(Song { copyright: Some("© KaeStrings, used by permission".into()), ..base }.is_credited());
+    }
+
+    #[test]
+    fn tidy_recognises_headers_however_theyre_written_and_normalises_blank_lines() {
+        let messy = "Verse 1:\nFirst line\nSecond line\n\n\n\nCHORUS\nSing it out\n\npre-chorus 2\nGetting ready\n\n\nordinary words, not a header\n";
+        let t = tidy(messy);
+        assert_eq!(t, "[Verse 1]\nFirst line\nSecond line\n\n[Chorus]\nSing it out\n\n[Pre-Chorus 2]\nGetting ready\n\nordinary words, not a header");
+        // What matters in the end: it still slides and labels correctly.
+        let sl = slides(&t, 4);
+        assert_eq!(sl.iter().map(|s| s.label.as_str()).collect::<Vec<_>>(), ["Verse 1", "Chorus", "Pre-Chorus 2", "Pre-Chorus 2"]);
+        // Running it twice changes nothing further.
+        assert_eq!(tidy(&t), t);
+    }
 
     #[test]
     fn opensong_import() {

@@ -6,7 +6,7 @@ use lectern_core::{
     live::{Deck, Kind, Live, Screen, Slide},
     reference::{parse_typed, Reference},
     service::{printable, read_share, write_share, Service, Summary},
-    songs::{slides, Song},
+    songs::{slides, tidy, Song},
     store::{self, Settings},
     theme::Theme,
     Error,
@@ -92,11 +92,15 @@ pub fn show_reference(app: &AppHandle, s: &App, version: Option<&str>, r: &Refer
 #[tauri::command]
 pub fn show_scripture(app: AppHandle, s: S, version: String, reference: Reference, live: bool) -> Out<()> { Ok(show_reference(&app, &s, Some(&version), &reference, live)?) }
 
+/// A credit-only message, worded so the operator knows exactly where to go to fix it.
+fn uncredited(title: &str) -> Fail { Fail(format!("“{title}” needs an author or a copyright note before it can go live. Add one under New song.")) }
+
 #[tauri::command]
 pub fn show_song(app: AppHandle, s: S, id: i64, live: bool) -> Out<()> {
     let song = lock(&s.songs).get(id)?.ok_or("That song was deleted.")?;
     let sl = slides(&song.lyrics, 4);
     if sl.is_empty() { return Err(Fail("This song has no words yet. Open it and add them.".into())); }
+    if live && lock(&s.settings).require_song_credit && !song.is_credited() { return Err(uncredited(&song.title)); }
     put(&app, &s, Deck { kind: Kind::Song, title: song.title, slides: sl, index: 0, source: json!({"song": id}) }, live);
     Ok(())
 }
@@ -128,7 +132,21 @@ pub fn notice_hide(app: AppHandle, s: S) { lock(&s.live).set_notice(None); s.pub
 #[tauri::command]
 pub fn preview_go(app: AppHandle, s: S, index: usize) { lock(&s.live).preview_go(index); s.publish(&app); }
 #[tauri::command]
-pub fn take(app: AppHandle, s: S) { lock(&s.live).take(); outputs::hide_web(&app); s.publish(&app); }
+pub fn take(app: AppHandle, s: S) -> Out<()> {
+    let preview = lock(&s.live).preview.clone();
+    if let Some(d) = preview.filter(|d| d.kind == Kind::Song) {
+        if lock(&s.settings).require_song_credit {
+            if let Some(id) = d.source.get("song").and_then(|v| v.as_i64()) {
+                let song = lock(&s.songs).get(id)?.ok_or("That song was deleted.")?;
+                if !song.is_credited() { return Err(uncredited(&song.title)); }
+            }
+        }
+    }
+    lock(&s.live).take();
+    outputs::hide_web(&app);
+    s.publish(&app);
+    Ok(())
+}
 #[tauri::command]
 pub fn step(app: AppHandle, s: S, by: i32) { move_live(&app, &s, by); }
 #[tauri::command]
@@ -183,6 +201,9 @@ pub fn songs_search(s: S, text: String) -> Out<Vec<Song>> { Ok(lock(&s.songs).se
 pub fn song_get(s: S, id: i64) -> Out<Option<Song>> { Ok(lock(&s.songs).get(id)?) }
 #[tauri::command]
 pub fn song_save(s: S, song: Song) -> Out<i64> { Ok(lock(&s.songs).save(&song)?) }
+/// Tidies pasted lyrics into Lectern's own convention, whatever headers they arrived with.
+#[tauri::command]
+pub fn song_tidy(lyrics: String) -> String { tidy(&lyrics) }
 #[tauri::command]
 pub fn song_delete(s: S, id: i64) -> Out<()> { Ok(lock(&s.songs).delete(id)?) }
 #[tauri::command(async)]

@@ -42,6 +42,7 @@ export function Setup({ boot, settings, outputs, listening, save, run, say, setV
       <section>
         <h2>Interface</h2>
         <Field label="Text size" hint="Changes right away, and is remembered next time Lectern opens."><select value={settings.uiZoom} onChange={(e) => save({ uiZoom: Number(e.target.value) })}><option value={0.8}>Smaller</option><option value={0.9}>Small</option><option value={1}>Normal</option><option value={1.1}>Large</option><option value={1.25}>Larger</option><option value={1.5}>Largest</option></select></Field>
+        <Switch label="A song can't go live without an author or a copyright note" hint="Keeps every song that reaches the church credited, every time." on={settings.requireSongCredit} set={(requireSongCredit) => save({ requireSongCredit })} />
       </section>
       <section>
         <h2>Bibles</h2>

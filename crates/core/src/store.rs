@@ -26,12 +26,15 @@ pub struct Settings {
     pub setup_done: bool,
     /// How big the operator window's own text is: 1.0 is normal size. Kept from one launch to the next.
     pub ui_zoom: f64,
+    /// A song can't go live without an author or a copyright note.
+    pub require_song_credit: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
         Self {
             version: "KJV".into(), second_version: Some("HAU".into()), bilingual: false, theme: "evening".into(), song_theme: "hymnboard".into(),
             custom_themes: vec![], logo: Logo::default(), auto_live: false, projector: None, stage: None, microphone: None, hausa_speech: false, setup_done: false, ui_zoom: 1.0,
+            require_song_credit: false,
         }
     }
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { open as pick } from '@tauri-apps/plugin-dialog'
 import { call, type Found, type Picture, type Reference, type Song, type Verse } from './api'
 import type { Ctx, Heard } from './App'
-import { Field, Icon } from './bits'
+import { Field, Icon, Modal } from './bits'
 
 const ref = (v: Verse): Reference => ({ book: v.book, chapter: v.chapter, verse: v.verse, verse_end: null })
 
@@ -80,8 +80,15 @@ export function Songs({ run, add, say, live }: Ctx) {
   const [text, setText] = useState('')
   const [songs, setSongs] = useState<Song[]>()
   const [edit, setEdit] = useState<Song>()
+  const [online, setOnline] = useState(false)
+  const [onlineText, setOnlineText] = useState('')
+  const [onlineResults, setOnlineResults] = useState<Song[]>()
+  const [onlineBusy, setOnlineBusy] = useState(false)
   const load = () => run(call<Song[]>('songs_search', { text })).then((s) => s && setSongs(s))
   useEffect(() => { const t = setTimeout(load, 60); return () => clearTimeout(t) }, [text])
+  const searchOnline = async () => { setOnlineBusy(true); const r = await run(call<Song[]>('hymns_search_online', { text: onlineText })); setOnlineBusy(false); if (r) setOnlineResults(r) }
+  useEffect(() => { if (online && onlineResults === undefined) searchOnline() }, [online])
+  const importOnline = async (song: Song) => { const id = await run(call<number>('song_save', { song })); if (id) { say(`“${song.title}” added to your songs`); load() } }
   const bring = async (language: string) => {
     const files = await pick({ multiple: true, title: 'Choose song files' })
     if (!files?.length) return
@@ -91,11 +98,13 @@ export function Songs({ run, add, say, live }: Ctx) {
   const set = (p: Partial<Song>) => setEdit((e) => e && { ...e, ...p })
   if (edit) return (
     <form className="form" onSubmit={async (e) => { e.preventDefault(); const id = await run(call<number>('song_save', { song: edit })); if (id) { say('Song saved'); setEdit(undefined); load() } }}>
-      <div className="cols"><Field label="Title"><input required value={edit.title} onChange={(e) => set({ title: e.target.value })} /></Field><Field label="Hymn number"><input value={edit.number ?? ''} onChange={(e) => set({ number: e.target.value || null })} /></Field></div>
-      <div className="cols three"><Field label="Hymn book"><input value={edit.book ?? ''} onChange={(e) => set({ book: e.target.value || null })} /></Field>
-        <Field label="Language"><select value={edit.language} onChange={(e) => set({ language: e.target.value })}>{['English', 'Hausa', 'Yoruba', 'Igbo', 'Other'].map((l) => <option key={l}>{l}</option>)}</select></Field>
-        <Field label="Copyright"><input value={edit.copyright ?? ''} onChange={(e) => set({ copyright: e.target.value || null })} /></Field></div>
-      <Field label="Words" hint="Leave an empty line between slides. Write [Chorus] on its own line to name a part."><textarea rows={14} value={edit.lyrics} onChange={(e) => set({ lyrics: e.target.value })} /></Field>
+      <div className="cols"><Field label="Title"><input required value={edit.title} onChange={(e) => set({ title: e.target.value })} /></Field><Field label="Author"><input value={edit.author ?? ''} onChange={(e) => set({ author: e.target.value || null })} /></Field></div>
+      <div className="cols three"><Field label="Hymn number"><input value={edit.number ?? ''} onChange={(e) => set({ number: e.target.value || null })} /></Field>
+        <Field label="Hymn book"><input value={edit.book ?? ''} onChange={(e) => set({ book: e.target.value || null })} /></Field>
+        <Field label="Language"><select value={edit.language} onChange={(e) => set({ language: e.target.value })}>{['English', 'Hausa', 'Yoruba', 'Igbo', 'Other'].map((l) => <option key={l}>{l}</option>)}</select></Field></div>
+      <Field label="Copyright" hint="Who owns the words, and whether you have permission to show them. Shown nowhere but here."><input value={edit.copyright ?? ''} onChange={(e) => set({ copyright: e.target.value || null })} /></Field>
+      <Field label="Words" hint="Leave an empty line between slides. Write [Chorus] on its own line to name a part, however you write it — Tidy will straighten it out."><textarea rows={14} value={edit.lyrics} onChange={(e) => set({ lyrics: e.target.value })} /></Field>
+      <div className="row"><button type="button" onClick={async () => { const t = await run(call<string>('song_tidy', { lyrics: edit.lyrics })); if (t !== undefined) set({ lyrics: t }) }}>Tidy formatting</button></div>
       <div className="row"><button className="show">Save song</button><button type="button" onClick={() => setEdit(undefined)}>Cancel</button>
         {edit.id > 0 && <button type="button" className="del" onClick={async () => { await run(call('song_delete', { id: edit.id })); setEdit(undefined); say('Song deleted'); load() }}>Delete song</button>}</div>
     </form>
@@ -103,7 +112,17 @@ export function Songs({ run, add, say, live }: Ctx) {
   const deck = live.preview?.kind === 'song' ? live.preview : null
   return <>
     <div className="search"><Icon name="search" /><input aria-label="Find a song" placeholder="Hymn number, title or any line" value={text} onChange={(e) => setText(e.target.value)} /></div>
-    <div className="opts"><button onClick={() => setEdit(blank)}><Icon name="plus" />New song</button><button onClick={() => bring('English')}>Import English songs</button><button onClick={() => bring('Hausa')}>Import Hausa songs</button></div>
+    <div className="opts"><button onClick={() => setEdit(blank)}><Icon name="plus" />New song</button><button onClick={() => bring('English')}>Import English songs</button><button onClick={() => bring('Hausa')}>Import Hausa songs</button><button onClick={() => setOnline(true)}>Search free hymns online</button></div>
+    <Modal open={online} onClose={() => setOnline(false)} title="Search free hymns online">
+      <p className="quiet">Public domain and openly licensed only, each one already credited. From the Open Hymnal Database.</p>
+      <form className="search" onSubmit={(e) => { e.preventDefault(); searchOnline() }}>
+        <Icon name="search" /><input aria-label="Search free hymns" placeholder="Title, author or a line of words" value={onlineText} onChange={(e) => setOnlineText(e.target.value)} /><button>{onlineBusy ? 'Searching' : 'Search'}</button>
+      </form>
+      {onlineResults && (onlineResults.length === 0 ? <p className="empty">No match. Try fewer or different words.</p> :
+        <ul className="songs">{onlineResults.map((s, i) => <li key={i}>
+          <div className="about">{s.title}<small>{[s.author, s.copyright].filter(Boolean).join(' — ')}</small></div>
+          <button aria-label={`Add ${s.title}`} onClick={() => importOnline(s)}><Icon name="plus" /></button></li>)}</ul>)}
+    </Modal>
     <div className="split">
       {songs && (songs.length === 0 ? <p className="empty">{text ? 'No song matches. Try the first line.' : 'No songs yet. Import a folder of songs, or write one.'}</p> :
         <ul className="songs">{songs.map((s) => <li key={s.id} className={deck?.source.song === s.id ? 'isready' : ''}>
@@ -112,7 +131,7 @@ export function Songs({ run, add, say, live }: Ctx) {
           <button aria-label={`Add ${s.title} to service`} onClick={() => add({ kind: 'song', song: s.id, title: s.title, number: s.number })}><Icon name="plus" /></button></li>)}</ul>)}
       {deck && <ol className="slides">{deck.slides.map((s, i) => {
         const isLive = live.live?.source.song === deck.source.song && live.live?.index === i && live.screen === 'show'
-        return <li key={i} className={isLive ? 'islive' : i === deck.index ? 'isready' : ''}><button onClick={() => live.live?.source.song === deck.source.song ? call('go', { index: i }) : call('preview_go', { index: i })} onDoubleClick={() => call('preview_go', { index: i }).then(() => call('take'))}><b>{s.label}</b><span>{s.body}</span></button></li>
+        return <li key={i} className={isLive ? 'islive' : i === deck.index ? 'isready' : ''}><button onClick={() => live.live?.source.song === deck.source.song ? call('go', { index: i }) : call('preview_go', { index: i })} onDoubleClick={() => run(call('preview_go', { index: i }).then(() => call('take')))}><b>{s.label}</b><span>{s.body}</span></button></li>
       })}</ol>}
     </div>
   </>
