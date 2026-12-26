@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { open as pick } from '@tauri-apps/plugin-dialog'
 import { call, type Background, type Deck, type Theme } from './api'
 import type { Ctx } from './App'
-import { Field, frameOf, Monitor, Switch } from './bits'
+import { Field, frameOf, Modal, Monitor, Switch } from './bits'
 
 const verse: Deck = { kind: 'scripture', title: '', index: 0, source: null, slides: [{ body: 'Your word is a lamp to my feet and a light to my path.', label: 'Psalm 119:105 (BSB)', body2: null, label2: null, image: null }] }
 const hymn: Deck = { ...verse, kind: 'song', slides: [{ ...verse.slides[0], label: 'Verse 1', body: 'Amazing grace! how sweet the sound,\nThat saved a wretch like me!\nI once was lost, but now am found,\nWas blind, but now I see.' }] }
@@ -10,6 +10,7 @@ const image = () => pick({ title: 'Choose a picture', filters: [{ name: 'Picture
 
 export function Look({ boot, settings, live, save, run }: Ctx) {
   const [forSongs, setForSongs] = useState(false)
+  const [picking, setPicking] = useState(false)
   const id = forSongs ? settings.songTheme : settings.theme
   const theme = boot.themes.find((t) => t.id === id) ?? boot.themes[0]
   const choose = (t: string) => save(forSongs ? { songTheme: t } : { theme: t })
@@ -37,7 +38,10 @@ export function Look({ boot, settings, live, save, run }: Ctx) {
       <section>
         <div className="tabs" role="tablist"><button role="tab" aria-selected={!forSongs} onClick={() => setForSongs(false)}>For scripture</button><button role="tab" aria-selected={forSongs} onClick={() => setForSongs(true)}>For songs</button></div>
         <Monitor label="How it will look" frame={as(theme, sample)} />
-        <ul className="themes">{boot.themes.map((t) => <li key={t.id}><button aria-pressed={t.id === theme.id} onClick={() => choose(t.id)}><Monitor label="" frame={{ ...as(t, forSongs ? hymn : verse), logo: { ...logo, watermark: false } }} />{t.name}</button></li>)}</ul>
+        <button className="wide" onClick={() => setPicking(true)}>Choose a theme — currently {theme.name}</button>
+        <Modal open={picking} onClose={() => setPicking(false)} title={`Choose a look for ${forSongs ? 'songs' : 'scripture'}`}>
+          <ul className="themes">{boot.themes.map((t) => <li key={t.id}><button aria-pressed={t.id === theme.id} onClick={() => { choose(t.id); setPicking(false) }}><Monitor label="" frame={{ ...as(t, forSongs ? hymn : verse), logo: { ...logo, watermark: false } }} />{t.name}</button></li>)}</ul>
+        </Modal>
       </section>
       <section className="form">
         <h2>{theme.name}</h2>

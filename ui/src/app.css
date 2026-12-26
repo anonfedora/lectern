@@ -79,6 +79,7 @@ li.islive > button:first-child { background: var(--live); color: #fff; } li.isli
 .songs button:first-child { flex: 1; min-width: 0; min-height: 48px; justify-content: flex-start; text-align: left; background: none; border: 0; padding: 4px 10px; }
 .songs button:not(:first-child) { width: 36px; padding: 0; align-self: center; background: none; border-color: transparent; }
 .songs b { font-size: 20px; min-width: 40px; font-variant-numeric: tabular-nums; }
+.songs .about { flex: 1; min-width: 0; padding: 4px 10px; align-self: center; }
 .slides button { grid-template-columns: 1fr; gap: 2px; white-space: pre-line; } .slides b { font-size: 13px; color: var(--soft); font-weight: 500; }
 
 .screens { background: var(--panel); border-left: 1px solid var(--line); padding: 14px; display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; }

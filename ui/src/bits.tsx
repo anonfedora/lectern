@@ -10,6 +10,22 @@ export const Icon = ({ name }: { name: keyof typeof paths | string }) => (
   <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>
 )
 
+export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (open && !d.open) d.showModal()
+    if (!open && d.open) d.close()
+  }, [open])
+  return (
+    <dialog ref={ref} className="modal" onClose={onClose} onCancel={onClose} onClick={(e) => { if (e.target === ref.current) onClose() }}>
+      <header><h2>{title}</h2><button aria-label="Close" onClick={onClose}><Icon name="close" /></button></header>
+      <div className="modal-body">{children}</div>
+    </dialog>
+  )
+}
+
 export function Monitor({ frame, label }: { frame: Frame; label: string }) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<SlideView>(undefined)
