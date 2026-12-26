@@ -5,6 +5,10 @@ Runs on macOS, Windows and Linux. Built with Rust, Tauri 2 and React.
 
 ![The operator window with a verse ready and live, side by side](design/Lectern%20church%20presentation%20app-png/Service%20verse%20on%20screen.png)
 
+## Download
+
+Installers for macOS, Windows and Linux are on the [Releases page](../../releases/latest) — a `.dmg`, `.msi` and `.deb`/`.AppImage`. These builds aren't signed (see [Signing](#signing) below), so your computer will ask you to confirm the first time.
+
 ## Start
 
 You need [Rust](https://rustup.rs), [Node 22+](https://nodejs.org), and the [Tauri system requirements](https://v2.tauri.app/start/prerequisites/) (on a Mac: `xcode-select --install`).
@@ -37,6 +41,16 @@ Press **Plan**, then **New service**. Start from a template, an earlier service 
 </tr>
 </table>
 
+## Notices
+
+Type a notice under **Words**, then show it. It doesn't take over the screen: an orange banner wipes in across the top, over whatever is already live, and stays until you press Hide.
+
+## Songs
+
+"Search free hymns online" (under Songs) searches a small public-domain and openly licensed hymn catalogue and imports straight in, already credited. For anything else — a CCLI-licensed modern song, say — paste the words into **New song**, press **Tidy formatting** to straighten out however the headers were written (`CHORUS`, `Verse 2:`, `pre-chorus`, however), and fill in Author or Copyright.
+
+Setup has a switch, "A song can't go live without an author or a copyright note" — turn it on and Lectern simply won't put an uncredited song on screen. 26 built-in looks are there to match it to your church, under Look.
+
 ## Say it or type it
 
 | English | Hausa |
@@ -48,6 +62,8 @@ Press **Plan**, then **New service**. Start from a template, an earlier service 
 | Read in Hausa / read in King James | Karanta da Hausa / karanta a Turanci |
 
 Hooks are optional: "bude" works like "buɗe". Next, previous and translation are voice only. To listen in Hausa, choose Setup, Language spoken, Hausa and English. Next and previous by voice need "Put heard verses straight on screen" turned on.
+
+Quoting a verse from memory works too, even if a word or two isn't quite right — "and ye shall be my witness" still finds Acts 1:8. A quoted verse always waits under Ready; it never goes straight to the screen by itself.
 
 <img src="design/Lectern%20church%20presentation%20app-png/English%20and%20Hausa.png" alt="A verse shown in English and Hausa together, side by side on the projector" width="560">
 
@@ -148,8 +164,18 @@ Being free to download doesn't make a text free to project or share. Check each 
 
 ## More
 
-[Architecture](docs/ARCHITECTURE.md), [design](docs/DESIGN.md), [streaming with OBS](docs/STREAMING.md), [connecting FlowCam](docs/FLOWCAM.md), [roadmap](docs/ROADMAP.md), [prompt for continuing with AI](docs/PROMPT.md)
+[Manual](docs/MANUAL.md), [architecture](docs/ARCHITECTURE.md), [design](docs/DESIGN.md), [streaming with OBS](docs/STREAMING.md), [connecting FlowCam](docs/FLOWCAM.md), [roadmap](docs/ROADMAP.md), [prompt for continuing with AI](docs/PROMPT.md)
 
 ## Signing
 
-macOS and Windows warn about unsigned apps. For the Mac you need an Apple Developer account; set the variables in [Tauri's signing guide](https://v2.tauri.app/distribute/sign/macos/).
+These builds aren't signed with a paid developer certificate — that's an Apple Developer Program membership ($99/year) for macOS and a code-signing certificate for Windows, neither of which this project currently has. Without them:
+
+- **macOS**: Gatekeeper calls it "unidentified developer." Right-click (or Control-click) the app and choose **Open**, then confirm — only needed the first time. (The app is still minimally signed well enough to run at all on Apple Silicon; it just isn't signed by an identified developer.)
+- **Windows**: SmartScreen says "Windows protected your PC." Click **More info**, then **Run anyway**.
+- **Linux**: no warning either way — install the `.deb` normally, or `chmod +x` the `.AppImage` and run it.
+
+None of this is a sign the build was tampered with; it's what every unsigned app looks like on first run. If that changes later, the variables go in [Tauri's signing guide](https://v2.tauri.app/distribute/sign/macos/).
+
+## License
+
+Lectern's own code is [MIT licensed](LICENSE). The Bible texts, fonts and speech models it ships with each carry their own terms — see NOTICES.md.

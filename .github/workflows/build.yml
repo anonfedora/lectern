@@ -1,7 +1,8 @@
-# Builds and tests on real macOS, Windows and Linux machines.
+# Builds and tests on real macOS, Windows and Linux machines. Pushing a tag like v0.1.0
+# also publishes a GitHub Release with each OS's installer attached.
 name: build
-on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
-permissions: { contents: read }
+on: { push: { branches: [main], tags: ["v*"] }, pull_request: {}, workflow_dispatch: {} }
+permissions: { contents: write }
 jobs:
   build:
     strategy:
@@ -20,3 +21,13 @@ jobs:
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with: { name: "lectern-${{ matrix.os }}", path: "target/release/bundle/**/*.{dmg,msi,exe,deb,AppImage}" }
+      - name: Publish to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          shopt -s globstar nullglob
+          gh release create "${{ github.ref_name }}" --title "Lectern ${{ github.ref_name }}" --generate-notes \
+            --notes "Unsigned builds — see the README's Signing section for how to open them the first time on each OS." || true
+          files=(target/release/bundle/**/*.dmg target/release/bundle/**/*.msi target/release/bundle/**/*.exe target/release/bundle/**/*.deb target/release/bundle/**/*.AppImage)
+          if [ ${#files[@]} -gt 0 ]; then gh release upload "${{ github.ref_name }}" "${files[@]}" --clobber; fi

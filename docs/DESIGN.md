@@ -6,6 +6,7 @@ Live canvas: https://claude.ai/artifact/DVyDfLAasTwxtr5nwusdbu (private to its o
 |---|---|---|
 | Live | `#cf2f37` | The church can see this. Never used for anything else |
 | Ready | `#f2c14e` | Waiting, or the main button |
+| Notice | `#e8762c` | The notice banner over the screen. Never used for anything else |
 | Board | `#080808` | Order of service |
 | Card | `#242424` | Items on the board |
 | Ground | `#121212` | Behind the work |
