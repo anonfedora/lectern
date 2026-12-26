@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The operator window can open files. Output windows can only receive slides. Web pages shown on the projector get nothing.",
+  "windows": ["operator"],
+  "permissions": ["core:default", "dialog:allow-open", "dialog:allow-save"]
+}

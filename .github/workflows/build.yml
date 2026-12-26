@@ -1,0 +1,22 @@
+# Builds and tests on real macOS, Windows and Linux machines.
+name: build
+on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-latest, windows-latest, ubuntu-24.04] }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libasound2-dev libxdo-dev libayatana-appindicator3-dev
+      - run: npm ci
+      - run: npm run bibles && npm run listener
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with: { name: "lectern-${{ matrix.os }}", path: "target/release/bundle/**/*.{dmg,msi,exe,deb,AppImage}" }

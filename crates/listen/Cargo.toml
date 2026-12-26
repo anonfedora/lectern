@@ -1,0 +1,10 @@
+[package]
+name = "lectern-listen"
+version = "0.1.0"
+edition = "2021"
+description = "Offline speech recogniser. Runs as its own process so it can never take the projector down."
+
+[dependencies]
+sherpa-onnx = "2.0.4"
+cpal = "0.18"
+serde_json = { workspace = true }

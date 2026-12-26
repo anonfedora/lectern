@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Lectern words for OBS</title>
+<style>
+@font-face{font-family:Fira;src:url(font/fira.woff2);unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Fira;src:url(font/fira-ext.woff2);unicode-range:U+100-2BA}
+@font-face{font-family:Gentium;src:url(font/gentium.woff2);unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Gentium;src:url(font/gentium-ext.woff2);unicode-range:U+100-2BA}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+.l{position:fixed;inset:0;display:flex;flex-direction:column;opacity:0;transition:opacity .22s linear;color:#fff}
+.b{box-sizing:border-box;margin:4.5vh 6vw;padding:.6em .95em .55em;max-width:88vw}
+.w{white-space:pre-line;line-height:1.26;text-wrap:balance}
+.r{font-family:Fira,sans-serif;font-size:.6em;margin-top:.38em}
+.s{margin-top:.5em}
+img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+</style>
+<div class="l"></div><div class="l"></div>
+<script>
+const layers = document.querySelectorAll('.l'), ask = new URLSearchParams(location.search), key = ask.get('key')
+const at = (p) => p + (key ? '?key=' + encodeURIComponent(key) : '')
+let front = 0, shown = '', state = {}, heard = Date.now()
+const el = (c, t, p) => { const e = document.createElement('div'); e.className = c; if (t != null) e.textContent = t; p.append(e); return e }
+
+function draw() {
+  const s = state, look = s.look || {}, full = (ask.get('look') || look.position) === 'full'
+  const alive = Date.now() - heard < 12000
+  const slide = s.visible && alive && (s.body || full && s.image) ? s : null
+  const sig = JSON.stringify([slide, full, innerWidth, innerHeight])
+  if (sig === shown) return
+  shown = sig
+  const next = layers[1 - front], old = layers[front]
+  next.replaceChildren(); next.removeAttribute('style')
+  if (slide) {
+    const h = innerHeight, t = s.theme, top = look.position === 'top'
+    if (full) next.style.background = t.css
+    if (s.image && full) { const i = new Image(); i.src = at('media/' + s.image); next.append(i) }
+    else {
+      next.style.justifyContent = full ? 'center' : top ? 'flex-start' : 'flex-end'
+      next.style.alignItems = 'center'
+      const b = el('b', null, next)
+      b.style.cssText = `font-family:${s.kind === 'scripture' && t.font === 'serif' ? 'Gentium,serif' : 'Fira,sans-serif'};text-align:${full ? t.align : 'center'};color:${full ? t.text : '#fff'};` +
+        (full ? '' : look.panel > 0 ? `background:rgba(8,8,8,${look.panel / 100});border-radius:.18em` : 'text-shadow:0 .05em .2em #000,0 0 .1em #000')
+      const accent = full ? t.accent : '#f2c14e'
+      el('w', s.body, b)
+      if (s.kind === 'scripture') el('r', s.label, b).style.color = accent
+      if (s.body2 && (full || look.second)) { el('w s', s.body2, b); el('r', s.label2, b).style.color = accent }
+      // Biggest letters that fit the space. A long verse shrinks before it covers the preacher.
+      const room = full ? h * .9 : h * .36, max = h * (full ? 9 : look.size || 5) / 100
+      let lo = h * .026, hi = max
+      const fits = (p) => { b.style.fontSize = p + 'px'; return b.offsetHeight <= room }
+      if (!fits(hi)) { for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; fits(m) ? lo = m : hi = m } fits(lo) }
+    }
+  }
+  next.style.opacity = 1; old.style.opacity = 0; front = 1 - front
+}
+function listen() {
+  const e = new EventSource(at('events'))
+  e.onmessage = (m) => { heard = Date.now(); state = JSON.parse(m.data); draw() }
+  e.addEventListener('beat', () => { heard = Date.now() })
+  // EventSource gives up for good on some errors, so start again ourselves.
+  e.onerror = () => { if (e.readyState === 2) setTimeout(listen, 1500) }
+}
+Promise.all(['40px Fira', '40px Gentium'].map((f) => document.fonts.load(f, 'Aɗ'))).catch(() => {}).then(listen)
+setInterval(draw, 1000)
+addEventListener('resize', draw)
+</script>
+</html>

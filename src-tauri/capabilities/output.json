@@ -1,0 +1,6 @@
+{
+  "identifier": "output",
+  "description": "Projector and stage",
+  "windows": ["projector", "stage"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

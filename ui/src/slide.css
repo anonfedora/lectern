@@ -1,0 +1,23 @@
+@import '@fontsource/fira-sans/latin-400.css';
+@import '@fontsource/fira-sans/latin-ext-400.css';
+@import '@fontsource/fira-sans/latin-500.css';
+@import '@fontsource/fira-sans/latin-ext-500.css';
+@import '@fontsource/fira-sans/latin-600.css';
+@import '@fontsource/fira-sans/latin-ext-600.css';
+@import '@fontsource/gentium-book-plus/latin-400.css';
+@import '@fontsource/gentium-book-plus/latin-ext-400.css';
+
+.sv { position: relative; overflow: hidden; background: #000; }
+.sv > * { position: absolute; }
+.sv-bg, .sv-layer { inset: 0; }
+.sv-bg { transition: opacity 180ms linear; }
+.sv-layer { opacity: 0; }
+.sv-box { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; }
+.sv-inner { width: 100%; }
+.sv-words { white-space: pre-line; line-height: 1.28; text-wrap: balance; overflow-wrap: break-word; }
+.sv-second { margin-top: .75em; }
+.sv-label { font-family: "Fira Sans", sans-serif; font-weight: 500; font-size: .56em; margin-top: .5em; }
+.sv-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.sv-credit { position: absolute; left: 1.5%; bottom: 1.5%; padding: .2em .6em; color: #fff; background: rgba(0,0,0,.6); font-family: "Fira Sans", sans-serif; }
+.sv-big { left: 25%; top: 20%; width: 50%; height: 60%; object-fit: contain; }
+@media (prefers-reduced-motion: reduce) { .sv-bg, .sv-layer { transition: none !important; } }

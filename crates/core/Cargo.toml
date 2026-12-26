@@ -1,0 +1,19 @@
+[package]
+name = "lectern-core"
+version = "0.1.0"
+edition = "2021"
+description = "Bible, songs, reference parsing and live-output state. No UI, fully testable."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+rusqlite = { version = "0.37", features = ["bundled"] }
+roxmltree = "0.20"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[[bin]]
+name = "build-bibles"
+path = "src/bin/build_bibles.rs"

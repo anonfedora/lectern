@@ -1,0 +1,34 @@
+{
+  "name": "lectern",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "bibles": "node scripts/fetch-bibles.mjs",
+    "speech-model": "node scripts/get-speech-model.mjs",
+    "hausa-voice": "node scripts/get-speech-model.mjs --hausa",
+    "listener": "node scripts/build-listener.mjs",
+    "setup": "npm run bibles && npm run speech-model && npm run listener",
+    "dev:ui": "vite ui",
+    "build:ui": "tsc -p ui && vite build ui",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "test": "cargo test -p lectern-core -p lectern-stream"
+  },
+  "dependencies": {
+    "@fontsource/fira-sans": "^6.0.0",
+    "@fontsource/gentium-book-plus": "^6.0.0",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

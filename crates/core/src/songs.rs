@@ -1,0 +1,219 @@
+use crate::live::Slide;
+use crate::text::fold;
+use crate::{Error, Result};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Song {
+    pub id: i64,
+    pub title: String,
+    pub number: Option<String>,
+    pub book: Option<String>,
+    pub language: String,
+    pub author: Option<String>,
+    pub copyright: Option<String>,
+    /// Plain text. A blank line starts a new slide; a line such as [Chorus] names a section.
+    pub lyrics: String,
+}
+
+pub struct Songs { db: Connection }
+
+impl Songs {
+    pub fn open(path: &Path) -> Result<Self> {
+        if let Some(d) = path.parent() { std::fs::create_dir_all(d)?; }
+        let db = Connection::open(path)?;
+        db.pragma_update(None, "journal_mode", "WAL")?;
+        db.execute_batch("
+            CREATE TABLE IF NOT EXISTS songs(id INTEGER PRIMARY KEY, title TEXT NOT NULL, number TEXT, book TEXT, language TEXT NOT NULL DEFAULT 'English', author TEXT, copyright TEXT, lyrics TEXT NOT NULL);
+            CREATE VIRTUAL TABLE IF NOT EXISTS songs_fts USING fts5(title, lyrics, tokenize='unicode61');")?;
+        let s = Self { db };
+        if s.db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? == 0 {
+            for h in starter() { s.save(&h)?; }
+            s.db.pragma_update(None, "user_version", 1)?;
+        }
+        Ok(s)
+    }
+
+    pub fn save(&self, s: &Song) -> Result<i64> {
+        if s.title.trim().is_empty() { return Err(Error::User("Give the song a title.".into())); }
+        let tx = self.db.unchecked_transaction()?;
+        let id = if s.id == 0 {
+            tx.execute("INSERT INTO songs(title, number, book, language, author, copyright, lyrics) VALUES (?,?,?,?,?,?,?)",
+                params![s.title.trim(), s.number, s.book, s.language, s.author, s.copyright, s.lyrics])?;
+            tx.last_insert_rowid()
+        } else {
+            tx.execute("UPDATE songs SET title=?, number=?, book=?, language=?, author=?, copyright=?, lyrics=? WHERE id=?",
+                params![s.title.trim(), s.number, s.book, s.language, s.author, s.copyright, s.lyrics, s.id])?;
+            s.id
+        };
+        tx.execute("DELETE FROM songs_fts WHERE rowid=?", [id])?;
+        tx.execute("INSERT INTO songs_fts(rowid, title, lyrics) VALUES (?,?,?)", params![id, fold(&s.title), fold(&s.lyrics)])?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    pub fn delete(&self, id: i64) -> Result<()> {
+        self.db.execute("DELETE FROM songs WHERE id=?", [id])?;
+        self.db.execute("DELETE FROM songs_fts WHERE rowid=?", [id])?;
+        Ok(())
+    }
+
+    pub fn get(&self, id: i64) -> Result<Option<Song>> {
+        Ok(self.db.query_row("SELECT * FROM songs WHERE id=?", [id], row).optional()?)
+    }
+
+    /// Title, hymn number or any line. An empty query lists everything.
+    pub fn search(&self, text: &str, limit: usize) -> Result<Vec<Song>> {
+        let t = text.trim();
+        if t.is_empty() {
+            return collect(self.db.prepare_cached("SELECT * FROM songs ORDER BY title COLLATE NOCASE LIMIT ?")?.query_map([limit as i64], row)?);
+        }
+        let mut hits: Vec<Song> = collect(self.db.prepare_cached("SELECT * FROM songs WHERE number=? ORDER BY book LIMIT 20")?.query_map([t], row)?)?;
+        let f = fold(t);
+        let words: Vec<&str> = f.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+        if !words.is_empty() {
+            let q = words.iter().map(|w| format!("\"{w}\"*")).collect::<Vec<_>>().join(" ");
+            let more = collect(self.db.prepare_cached("SELECT s.* FROM songs_fts f JOIN songs s ON s.id=f.rowid WHERE songs_fts MATCH ? ORDER BY bm25(songs_fts, 10.0, 1.0) LIMIT ?")?.query_map(params![q, limit as i64], row)?)?;
+            for s in more { if !hits.iter().any(|h| h.id == s.id) { hits.push(s); } }
+        }
+        Ok(hits)
+    }
+
+    /// Imports OpenSong, OpenLyrics, ChordPro and plain text files.
+    /// Returns how many were added, and the names of files that could not be read.
+    pub fn import(&self, files: &[std::path::PathBuf], language: &str) -> Result<(usize, Vec<String>)> {
+        let (mut n, mut bad) = (0, vec![]);
+        for p in files {
+            let name = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            let song = std::fs::read(p).ok().and_then(|b| crate::formats::song(p, &name, &crate::formats::decode(&b)));
+            match song {
+                Some(mut s) if !s.lyrics.trim().is_empty() => { s.language = language.into(); if s.title.is_empty() { s.title = name; } self.save(&s)?; n += 1; }
+                _ => bad.push(name),
+            }
+        }
+        Ok((n, bad))
+    }
+}
+
+fn collect(rows: impl Iterator<Item = rusqlite::Result<Song>>) -> Result<Vec<Song>> { Ok(rows.collect::<std::result::Result<_, _>>()?) }
+
+fn row(r: &rusqlite::Row) -> rusqlite::Result<Song> {
+    Ok(Song { id: r.get("id")?, title: r.get("title")?, number: r.get("number")?, book: r.get("book")?, language: r.get("language")?, author: r.get("author")?, copyright: r.get("copyright")?, lyrics: r.get("lyrics")? })
+}
+
+pub fn from_text(name: &str, t: &str) -> Song {
+    let t = t.trim_start_matches('\u{feff}').replace("\r\n", "\n");
+    let (first, rest) = t.split_once('\n').unwrap_or((&t, ""));
+    // A single line on its own at the top is the title.
+    if rest.starts_with('\n') && !first.trim().starts_with('[') { Song { title: first.trim().into(), lyrics: rest.trim().into(), ..Default::default() } }
+    else { Song { title: name.into(), lyrics: t.trim().into(), ..Default::default() } }
+}
+
+pub fn from_opensong(xml: &str) -> Option<Song> {
+    let doc = roxmltree::Document::parse(xml.trim_start_matches('\u{feff}')).ok()?;
+    let root = doc.root_element();
+    if root.tag_name().name() != "song" { return None; }
+    let get = |n: &str| root.children().find(|c| c.has_tag_name(n)).and_then(|c| c.text()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let mut out = String::new();
+    for line in get_raw(&root, "lyrics").lines() {
+        // Chord lines start with a full stop, comments with a semicolon.
+        if line.starts_with('.') || line.starts_with(';') { continue; }
+        let l = line.trim();
+        if l.starts_with('[') && l.ends_with(']') {
+            let tag = l.trim_matches(|c| c == '[' || c == ']');
+            if !out.is_empty() { out.push('\n'); }
+            out.push_str(&format!("[{}]\n", section_name(tag)));
+        } else if l == "||" || l == "---" || l.is_empty() {
+            if !out.ends_with("\n\n") && !out.ends_with("]\n") { out.push('\n'); }
+        } else {
+            let clean: String = l.trim_start_matches(|c: char| c.is_ascii_digit()).replace(['|'], "\n").replace('_', "");
+            out.push_str(&clean.lines().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n"));
+            out.push('\n');
+        }
+    }
+    Some(Song { title: get("title").unwrap_or_default(), number: get("hymn_number"), author: get("author"), copyright: get("copyright"), lyrics: out.trim().into(), language: "English".into(), ..Default::default() })
+}
+
+fn get_raw(root: &roxmltree::Node, n: &str) -> String {
+    root.children().find(|c| c.has_tag_name(n)).map(|c| c.descendants().filter(|d| d.is_text()).filter_map(|d| d.text()).collect()).unwrap_or_default()
+}
+
+pub fn section_name(tag: &str) -> String {
+    let num: String = tag.chars().filter(|c| c.is_ascii_digit()).collect();
+    let base = match tag.chars().next().map(|c| c.to_ascii_uppercase()) {
+        Some('V') => "Verse", Some('C') => "Chorus", Some('B') => "Bridge", Some('P') => "Pre-chorus", Some('T') => "Tag", Some('I') => "Intro", Some('E') => "Ending",
+        _ => return if tag.chars().all(|c| c.is_ascii_digit()) { format!("Verse {tag}") } else { tag.to_string() },
+    };
+    if tag.len() > 3 && !tag.chars().skip(1).all(|c| c.is_ascii_digit()) { return tag.to_string(); }
+    if num.is_empty() { base.into() } else { format!("{base} {num}") }
+}
+
+/// Turns lyrics into slides, never more than `max_lines` on one.
+pub fn slides(lyrics: &str, max_lines: usize) -> Vec<Slide> {
+    let mut out = Vec::new();
+    let mut label = String::new();
+    let mut verse = 0;
+    for block in lyrics.replace("\r\n", "\n").split("\n\n") {
+        let mut lines: Vec<&str> = block.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+        if lines.is_empty() { continue; }
+        let tagged = lines[0].starts_with('[') && lines[0].ends_with(']');
+        if tagged { label = lines.remove(0).trim_matches(|c| c == '[' || c == ']').to_string(); }
+        else if label.is_empty() || label.starts_with("Verse ") && !lyrics.contains('[') { verse += 1; label = format!("Verse {verse}"); }
+        if lines.is_empty() { continue; }
+        // Split evenly: 6 lines at 4 per slide reads better as 3 + 3 than 4 + 2.
+        let parts = lines.len().div_ceil(max_lines.max(1));
+        let size = lines.len().div_ceil(parts);
+        for c in lines.chunks(size) { out.push(Slide { body: c.join("\n"), label: label.clone(), ..Default::default() }); }
+    }
+    out
+}
+
+/// A few hymns whose words are long out of copyright, so the library isn't empty on day one.
+fn starter() -> Vec<Song> {
+    let h = |title: &str, author: &str, lyrics: &str| Song { title: title.into(), author: Some(author.into()), copyright: Some("Public domain".into()), language: "English".into(), lyrics: lyrics.into(), ..Default::default() };
+    vec![
+        h("Amazing Grace", "John Newton, 1779", "Amazing grace! how sweet the sound,\nThat saved a wretch like me!\nI once was lost, but now am found,\nWas blind, but now I see.\n\n’Twas grace that taught my heart to fear,\nAnd grace my fears relieved;\nHow precious did that grace appear\nThe hour I first believed!\n\nThrough many dangers, toils, and snares,\nI have already come;\n’Tis grace hath brought me safe thus far,\nAnd grace will lead me home."),
+        h("Blessed Assurance", "Fanny J. Crosby, 1873", "[Verse 1]\nBlessed assurance, Jesus is mine!\nO what a foretaste of glory divine!\nHeir of salvation, purchase of God,\nBorn of His Spirit, washed in His blood.\n\n[Chorus]\nThis is my story, this is my song,\nPraising my Savior all the day long;\nThis is my story, this is my song,\nPraising my Savior all the day long.\n\n[Verse 2]\nPerfect submission, perfect delight,\nVisions of rapture now burst on my sight;\nAngels descending bring from above\nEchoes of mercy, whispers of love.\n\n[Verse 3]\nPerfect submission, all is at rest,\nI in my Savior am happy and blest;\nWatching and waiting, looking above,\nFilled with His goodness, lost in His love."),
+        h("Holy, Holy, Holy", "Reginald Heber, 1826", "Holy, holy, holy! Lord God Almighty!\nEarly in the morning our song shall rise to Thee;\nHoly, holy, holy! merciful and mighty!\nGod in three Persons, blessed Trinity!\n\nHoly, holy, holy! all the saints adore Thee,\nCasting down their golden crowns around the glassy sea;\nCherubim and seraphim falling down before Thee,\nWhich wert, and art, and evermore shalt be."),
+        h("What a Friend We Have in Jesus", "Joseph M. Scriven, 1855", "What a friend we have in Jesus,\nAll our sins and griefs to bear!\nWhat a privilege to carry\nEverything to God in prayer!\nO what peace we often forfeit,\nO what needless pain we bear,\nAll because we do not carry\nEverything to God in prayer!\n\nHave we trials and temptations?\nIs there trouble anywhere?\nWe should never be discouraged,\nTake it to the Lord in prayer.\nCan we find a friend so faithful\nWho will all our sorrows share?\nJesus knows our every weakness,\nTake it to the Lord in prayer."),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opensong_import() {
+        let x = "<?xml version=\"1.0\"?><song><title>Test Hymn</title><author>Someone</author><hymn_number>12</hymn_number><lyrics>[V1]\n.G   C\n First line here\n Second _ line\n[C]\n Sing it\n; note\n[V2]\n Last</lyrics></song>";
+        let s = from_opensong(x).unwrap();
+        assert_eq!(s.number.as_deref(), Some("12"));
+        let sl = slides(&s.lyrics, 4);
+        assert_eq!(sl.iter().map(|s| s.label.as_str()).collect::<Vec<_>>(), ["Verse 1", "Chorus", "Verse 2"]);
+        assert_eq!(sl[0].body, "First line here\nSecond line");
+        assert!(from_opensong("<html></html>").is_none());
+    }
+
+    #[test]
+    fn long_sections_split_evenly_and_unlabelled_verses_are_numbered() {
+        let s = slides("a\nb\nc\nd\ne\nf\n\ng\nh", 4);
+        assert_eq!(s.iter().map(|s| (s.label.clone(), s.body.lines().count())).collect::<Vec<_>>(), [("Verse 1".into(), 3), ("Verse 1".into(), 3), ("Verse 2".into(), 2)]);
+    }
+
+    #[test]
+    fn library_search() {
+        let d = tempfile::tempdir().unwrap();
+        let s = Songs::open(&d.path().join("songs.db")).unwrap();
+        assert_eq!(s.search("", 50).unwrap().len(), 4);
+        s.save(&Song { title: "Waƙar gwaji".into(), number: Some("301".into()), language: "Hausa".into(), lyrics: "Ƙaunar Ubangiji".into(), ..Default::default() }).unwrap();
+        assert_eq!(s.search("kaunar", 5).unwrap()[0].title, "Waƙar gwaji");
+        assert_eq!(s.search("301", 5).unwrap()[0].title, "Waƙar gwaji");
+        assert_eq!(s.search("once was lost", 5).unwrap()[0].title, "Amazing Grace");
+        assert!(s.save(&Song::default()).is_err());
+        drop(s);
+        assert_eq!(Songs::open(&d.path().join("songs.db")).unwrap().search("", 50).unwrap().len(), 5, "starter hymns are added once");
+    }
+}

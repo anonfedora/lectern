@@ -1,0 +1,22 @@
+[package]
+name = "lectern"
+version = "0.1.0"
+edition = "2021"
+description = "Church presentation that listens"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+lectern-core = { path = "../crates/core" }
+lectern-stream = { path = "../crates/stream" }
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+ureq = { version = "3", features = ["json"] }
+keepawake = "0.5"
+url = "2"
+getrandom = "0.3"
