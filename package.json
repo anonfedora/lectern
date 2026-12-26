@@ -14,7 +14,7 @@
     "build:ui": "tsc -p ui && vite build ui",
     "dev": "tauri dev",
     "build": "tauri build",
-    "test": "cargo test -p lectern-core -p lectern-stream"
+    "test": "cargo test -p lectern-core -p lectern-stream -p lectern-listen"
   },
   "dependencies": {
     "@fontsource/fira-sans": "^6.0.0",

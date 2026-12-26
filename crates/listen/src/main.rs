@@ -129,7 +129,22 @@ fn recogniser(dir: &Path) -> OnlineRecognizer {
     OnlineRecognizer::create(&c).unwrap_or_else(|| fail("The speech model is damaged. Run: npm run speech-model"))
 }
 
-struct Session { ear: Ear, last: String, level_at: Instant, peak: f32 }
+/// Boosts quiet input (a laptop's own microphone, say) toward a level the recogniser hears
+/// clearly, without blasting a sudden loud sound. Quick to turn down, slow to turn up, so one
+/// loud word doesn't leave the next quiet one over-boosted, and one quiet gap doesn't spike the
+/// gain. `envelope` carries the running level from one call to the next.
+fn agc(a: &[f32], envelope: &mut f32) -> Vec<f32> {
+    const TARGET: f32 = 0.2;
+    const MAX_GAIN: f32 = 6.0;
+    const ATTACK: f32 = 0.3;
+    const RELEASE: f32 = 0.02;
+    let peak = a.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+    *envelope += (peak - *envelope) * if peak > *envelope { ATTACK } else { RELEASE };
+    let gain = (TARGET / envelope.max(0.01)).clamp(1.0, MAX_GAIN);
+    a.iter().map(|s| (s * gain).clamp(-1.0, 1.0)).collect()
+}
+
+struct Session { ear: Ear, last: String, level_at: Instant, peak: f32, agc: f32 }
 
 enum Ear {
     English { rec: OnlineRecognizer, stream: sherpa_onnx::OnlineStream },
@@ -144,7 +159,7 @@ const RATE: usize = 16_000;
 const WINDOW: usize = 7 * RATE;
 
 impl Session {
-    fn with(ear: Ear) -> Self { Self { ear, last: String::new(), level_at: Instant::now(), peak: 0.0 } }
+    fn with(ear: Ear) -> Self { Self { ear, last: String::new(), level_at: Instant::now(), peak: 0.0, agc: 0.0 } }
     fn english(rec: OnlineRecognizer) -> Self { let stream = rec.create_stream(); Self::with(Ear::English { rec, stream }) }
 
     fn both(dir: &Path) -> Self {
@@ -168,15 +183,17 @@ impl Session {
     }
 
     fn feed(&mut self, rate: i32, a: &[f32]) {
+        // The meter shows the true signal; only the copy fed to the recogniser is boosted.
         self.peak = a.iter().fold(self.peak, |m, s| m.max(s.abs()));
         if self.level_at.elapsed() > Duration::from_millis(120) {
             say(json!({"t": "level", "v": (self.peak.min(1.0) * 100.0).round() / 100.0}));
             self.peak = 0.0;
             self.level_at = Instant::now();
         }
+        let boosted = agc(a, &mut self.agc);
         match &mut self.ear {
-            Ear::English { stream, .. } => stream.accept_waveform(rate, a),
-            Ear::Both(b) => b.take_in(rate, a),
+            Ear::English { stream, .. } => stream.accept_waveform(rate, &boosted),
+            Ear::Both(b) => b.take_in(rate, &boosted),
         }
         self.drain();
     }
@@ -266,4 +283,29 @@ fn from_wav(s: &mut Session, path: &str, realtime: bool) {
     s.feed(w.sample_rate(), &vec![0.0; w.sample_rate() as usize]);
     s.finish();
     eprintln!("{:.2}s of audio in {:.2}s", w.samples().len() as f32 / w.sample_rate() as f32, start.elapsed().as_secs_f32());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn agc_lifts_a_quiet_voice_without_blasting_a_loud_one() {
+        let mut env = 0.0;
+        // A quiet laptop mic: real speech, but barely above a whisper in amplitude.
+        let quiet = vec![0.02; 320];
+        let mut last = agc(&quiet, &mut env);
+        for _ in 0..50 { last = agc(&quiet, &mut env); }
+        let level = last.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+        assert!((0.1..=0.3).contains(&level), "boosted level was {level}, expected near the 0.2 target");
+
+        // A sudden loud sound right after: gain should fall fast, never clipping past 1.0.
+        let loud = vec![0.9; 320];
+        let boosted_loud = agc(&loud, &mut env);
+        assert!(boosted_loud.iter().all(|s| s.abs() <= 1.0));
+
+        // True silence stays silent, whatever the gain.
+        let silence = vec![0.0; 320];
+        assert!(agc(&silence, &mut env).iter().all(|s| *s == 0.0));
+    }
 }
