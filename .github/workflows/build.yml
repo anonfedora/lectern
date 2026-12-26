@@ -23,11 +23,11 @@ jobs:
         with:
           name: "lectern-${{ matrix.os }}"
           path: |
-            target/release/bundle/**/*.dmg
-            target/release/bundle/**/*.msi
-            target/release/bundle/**/*.exe
-            target/release/bundle/**/*.deb
-            target/release/bundle/**/*.AppImage
+            target/release/bundle/*/*.dmg
+            target/release/bundle/*/*.msi
+            target/release/bundle/*/*.exe
+            target/release/bundle/*/*.deb
+            target/release/bundle/*/*.AppImage
       - name: Publish to the release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -36,6 +36,7 @@ jobs:
           # macOS ships bash 3.2 (no globstar/mapfile), so this sticks to the oldest-compatible bits.
           gh release create "${{ github.ref_name }}" --title "Lectern ${{ github.ref_name }}" --generate-notes \
             --notes "Unsigned builds — see the README's Signing section for how to open them the first time on each OS." || true
+          # Exactly bundle/<type>/<file> - deeper than that is a downloaded build tool (linuxdeploy), not a real asset.
           files=()
-          while IFS= read -r -d '' f; do files+=("$f"); done < <(find target/release/bundle -type f \( -name "*.dmg" -o -name "*.msi" -o -name "*.exe" -o -name "*.deb" -o -name "*.AppImage" \) -print0)
+          while IFS= read -r -d '' f; do files+=("$f"); done < <(find target/release/bundle -mindepth 2 -maxdepth 2 -type f \( -name "*.dmg" -o -name "*.msi" -o -name "*.exe" -o -name "*.deb" -o -name "*.AppImage" \) -print0)
           if [ ${#files[@]} -gt 0 ]; then gh release upload "${{ github.ref_name }}" "${files[@]}" --clobber; fi
