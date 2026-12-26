@@ -157,7 +157,7 @@ export function Words({ run, add }: Ctx) {
   return (
     <form className="form" onSubmit={(e) => { e.preventDefault(); run(call('show_text', { title: title || 'Notice', body, live: false })) }}>
       <Field label="Name"><input placeholder="Notices" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
-      <Field label="Words to show" hint="Leave an empty line to start another slide."><textarea rows={10} value={body} onChange={(e) => setBody(e.target.value)} /></Field>
+      <Field label="Words to show" hint="Leave an empty line between notices. Shown live, they run together on one banner across the top of the screen."><textarea rows={10} value={body} onChange={(e) => setBody(e.target.value)} /></Field>
       <div className="row"><button className="show" disabled={!ok}>Get ready</button><button type="button" disabled={!ok} onClick={() => add({ kind: 'text', title: title || 'Notice', body })}>Add to service</button></div>
     </form>
   )
