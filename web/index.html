@@ -67,6 +67,15 @@ p.lead{color:var(--text-muted); font-size:17.5px; max-width:52ch; margin:16px 0 
 .start .comment{color:var(--text-muted)}
 .note{font-size:13px; color:var(--text-muted); margin-top:12px; max-width:56ch}
 
+.downloads{margin:32px 0 8px; display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+@media (max-width:560px){ .downloads{grid-template-columns:1fr} }
+.dl{display:flex; flex-direction:column; gap:4px; padding:16px 18px; border:1px solid var(--border); border-radius:12px; background:var(--surface); text-decoration:none}
+.dl b{color:var(--heading); font-size:15.5px}
+.dl span{color:var(--accent); font-size:14px; font-weight:600}
+.dl small{color:var(--text-muted); font-size:12px}
+.alt{font-size:13px; color:var(--text-muted); margin-top:10px}
+.alt a{margin-right:14px}
+
 ul.plain{margin:30px 0; padding-left:0; list-style:none; display:flex; flex-direction:column; gap:12px}
 ul.plain li{padding-left:20px; position:relative; max-width:56ch; color:var(--text)}
 ul.plain li::before{content:""; position:absolute; left:2px; top:9px; width:6px; height:6px; border-radius:50%; background:var(--accent)}
@@ -99,8 +108,17 @@ footer{max-width:680px; margin:0 auto; padding:40px 24px 48px; font-size:13px; c
   <h1>Lectern</h1>
   <p class="lead">Church presentation that listens. Say "John chapter three, verse sixteen" and the verse is ready, or already on screen. Runs on macOS, Windows and Linux.</p>
 
+  <div class="downloads">
+    <a class="dl" href="https://github.com/anonfedora/lectern/releases/download/v0.1.0/Lectern_0.1.0_aarch64.dmg"><b>macOS</b><span>Download .dmg</span><small>Apple Silicon · 26 MB</small></a>
+    <a class="dl" href="https://github.com/anonfedora/lectern/releases/download/v0.1.0/Lectern_0.1.0_x64-setup.exe"><b>Windows</b><span>Download .exe</span><small>64-bit · 19 MB</small></a>
+    <a class="dl" href="https://github.com/anonfedora/lectern/releases/download/v0.1.0/Lectern_0.1.0_amd64.deb"><b>Linux</b><span>Download .deb</span><small>64-bit · 34 MB</small></a>
+  </div>
+  <p class="alt"><a href="https://github.com/anonfedora/lectern/releases/download/v0.1.0/Lectern_0.1.0_x64_en-US.msi">Windows .msi</a><a href="https://github.com/anonfedora/lectern/releases/download/v0.1.0/Lectern_0.1.0_amd64.AppImage">Linux .AppImage</a><a href="https://github.com/anonfedora/lectern/releases">All downloads</a></p>
+  <p class="note">These builds aren't signed — your computer will ask you to confirm the first time (details in the <a href="https://github.com/anonfedora/lectern#signing">README</a>). Intel Macs: build from source below for now.</p>
+
   <div class="start">
-    <pre><code><span class="comment"># clone it, then</span>
+    <pre><code><span class="comment"># build from source, for an Intel Mac or to contribute</span>
+git clone https://github.com/anonfedora/lectern
 npm install
 npm run setup    <span class="comment"># Bibles, speech model, listening program</span>
 npm run dev      <span class="comment"># run it</span></code></pre>
