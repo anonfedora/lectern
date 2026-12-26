@@ -5,3 +5,6 @@ dist
 .speech-model*
 src-tauri/binaries
 src-tauri/gen
+src-tauri/resources/bible.db
+.DS_Store
+.claude/scheduled_tasks.lock

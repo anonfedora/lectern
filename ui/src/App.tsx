@@ -68,6 +68,7 @@ export function App() {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.key === 'F11') { e.preventDefault(); call('toggle_fullscreen'); return }
       const t = e.target as HTMLElement
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !['checkbox', 'range', 'radio'].includes((t as HTMLInputElement).type)
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' || (e.key === '/' && !typing)) { e.preventDefault(); setView('service'); setTab('Scripture'); setTimeout(() => (document.getElementById('find') as HTMLInputElement)?.select()); return }

@@ -15,7 +15,7 @@ use serde::{Serialize, Serializer};
 use serde_json::json;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 pub struct Fail(pub String);
 impl Serialize for Fail { fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> { s.serialize_str(&self.0) } }
@@ -275,6 +275,16 @@ pub fn service_print(s: S, day: String) -> Out<()> {
     let to = s.dir.join("order-of-service.html");
     std::fs::write(&to, printable(&lock(&s.service), &day))?;
     tauri_plugin_opener::open_path(&to, None::<&str>).map_err(|_| Fail("No web browser could be opened to print from.".into()))
+}
+
+/// The operator window only; the projector and stage windows always fill their screen on their own.
+#[tauri::command]
+pub fn toggle_fullscreen(app: AppHandle) -> Out<()> {
+    if let Some(w) = app.get_webview_window("operator") {
+        let full = w.is_fullscreen()?;
+        w.set_fullscreen(!full)?;
+    }
+    Ok(())
 }
 
 /// Copies a picture into Lectern's own folder, so it still works when the USB stick is gone.
