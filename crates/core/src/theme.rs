@@ -49,6 +49,23 @@ pub fn built_in() -> Vec<Theme> {
         t("midnight", "Midnight", c("#0b0f17"), "sans", "#e6e9f0", "#9db4e0", "center", false),
         t("dusk", "Dusk", c("#472128"), "serif", "#f2e9e7", "#e3b6c2", "center", false),
         t("psalter", "Psalter", c("#f3ecda"), "serif", "#2a2118", "#8c5a2b", "center", false),
+        t("plainwhite", "Plain white", c("#f5f5f2"), "sans", "#101010", "#555555", "center", false),
+        t("vigil", "Vigil", c("#1c1712"), "serif", "#f1e8d9", "#b97b45", "center", false),
+        t("pine", "Pine", c("#0e1712"), "sans", "#e6ede7", "#bcd98f", "center", false),
+        t("mist", "Mist", c("#edf0f4"), "sans", "#1c2431", "#39577c", "center", false),
+        t("gazette", "Gazette", c("#f3efe6"), "serif", "#241f1a", "#a85d2e", "center", false),
+        t("noon", "Noon", c("#ffffff"), "sans", "#0a0a0a", "#2f6fb3", "center", false),
+        t("watch", "Watch", c("#0b0d0c"), "sans", "#d4ded6", "#79d9a0", "center", false),
+        t("candlelight", "Candlelight", c("#0a0a0a"), "serif", "#f3ede2", "#c9a66b", "center", false),
+        t("canvas", "Canvas", c("#f5f3f0"), "sans", "#201e1c", "#2f7a6e", "center", false),
+        t("scholar", "Scholar", c("#efe6d4"), "serif", "#2e2015", "#2f6b63", "center", false),
+        t("bulletin", "Bulletin", c("#17181a"), "sans", "#f1f0ec", "#e0922f", "center", false),
+        t("welcome", "Welcome", c("#f6f1ea"), "sans", "#2b2724", "#e08a6b", "center", false),
+        t("indigo", "Indigo", c("#10151c"), "sans", "#edf1f5", "#5ab0e0", "center", false),
+        t("pulpit", "Pulpit", c("#1b1815"), "serif", "#ede6d8", "#d1a848", "center", false),
+        t("meridian", "Meridian", c("#edeae3"), "sans", "#141a22", "#c17a4a", "center", false),
+        t("chronicle", "Chronicle", c("#f3eee2"), "serif", "#1b1712", "#8a4a2e", "center", false),
+        t("bookmark", "Bookmark", c("#18181a"), "serif", "#e7e4de", "#c7b89a", "center", false),
     ]
 }
 
