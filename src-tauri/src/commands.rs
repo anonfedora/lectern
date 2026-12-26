@@ -202,6 +202,7 @@ pub fn bible_remove(s: S, code: String) -> Out<Vec<Version>> {
 pub fn settings_save(app: AppHandle, s: S, settings: Settings) -> Out<Vec<Theme>> {
     store::save(&s.dir.join("settings.json"), &settings)?;
     let changed = { let mut x = lock(&s.settings); let c = x.bilingual != settings.bilingual || x.second_version != settings.second_version; *x = settings.clone(); c };
+    if let Some(w) = app.get_webview_window("operator") { let _ = w.set_zoom(settings.ui_zoom); }
     if changed { change_version(&app, &s, &settings.version)?; } else { s.publish_frame(&app); }
     Ok(settings.themes())
 }

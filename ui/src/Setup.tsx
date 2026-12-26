@@ -40,6 +40,10 @@ export function Setup({ boot, settings, outputs, listening, save, run, say, setV
         <p className="quiet">Sound is understood on this computer and never sent anywhere.</p>
       </section>
       <section>
+        <h2>Interface</h2>
+        <Field label="Text size" hint="Changes right away, and is remembered next time Lectern opens."><select value={settings.uiZoom} onChange={(e) => save({ uiZoom: Number(e.target.value) })}><option value={0.8}>Smaller</option><option value={0.9}>Small</option><option value={1}>Normal</option><option value={1.1}>Large</option><option value={1.25}>Larger</option><option value={1.5}>Largest</option></select></Field>
+      </section>
+      <section>
         <h2>Bibles</h2>
         <ul className="bibles">{boot.versions.map((v, i) => <li key={v.code}><b>{v.code}</b><span>{v.name}<small>{v.language}. {v.notice}</small></span>{i >= 4 && <button onClick={() => run(call<Version[]>('bible_remove', { code: v.code })).then((x) => x && setVersions(x))}>Remove</button>}</li>)}</ul>
         <button disabled={busy} onClick={bring}>{busy ? 'Adding the Bible' : 'Import a Bible'}</button>

@@ -82,6 +82,7 @@ fn main() {
                 dir,
             });
             app.manage(state.clone());
+            if let Some(w) = app.get_webview_window("operator") { let _ = w.set_zoom(lock(&state.settings).ui_zoom); }
             // Saving waits for a quiet moment, so holding an arrow key doesn't hammer the disk.
             let s = state.clone();
             std::thread::spawn(move || while rx.recv().is_ok() {
