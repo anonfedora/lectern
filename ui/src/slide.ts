@@ -1,6 +1,6 @@
 // Draws a slide. The projector and the operator's small monitors share this code,
 // so what the operator sees is what the church sees.
-import type { Background, Frame, Slide, Theme } from './api'
+import type { Background, Frame, Slide, Theme, Timer } from './api'
 import { fileUrl } from './api'
 
 export const FONT: Record<string, string> = { serif: '"Gentium Book Plus", serif', sans: '"Fira Sans", sans-serif' }
@@ -14,6 +14,13 @@ export function backgroundCss(b: Background): string {
 
 const el = (cls: string, parent: HTMLElement) => { const e = document.createElement('div'); e.className = cls; parent.append(e); return e }
 
+export function clockText(ends: number): string {
+  const left = Math.max(0, Math.round(ends - Date.now() / 1000))
+  const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), s = left % 60
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`
+}
+
 export class SlideView {
   private bg: HTMLElement
   private layers: [HTMLElement, HTMLElement]
@@ -23,7 +30,14 @@ export class SlideView {
   private words = ''
   private bgNow = ''
   private notice: HTMLElement
+  private noticeText: HTMLElement
   private noticeNow = ''
+  private timerEl: HTMLElement
+  private timerLabel: HTMLElement
+  private timerClock: HTMLElement
+  private timerKey = ''
+  private timerInfo: Timer | null = null
+  private timerTick: ReturnType<typeof setInterval>
   private frame: Frame | null = null
 
   constructor(private root: HTMLElement, private fade = true) {
@@ -35,8 +49,20 @@ export class SlideView {
     this.mark = root.appendChild(document.createElement('img'))
     this.mark.className = 'sv-mark'
     this.notice = el('sv-notice', root)
+    this.notice.innerHTML =
+      '<svg class="sv-notice-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10v4a1 1 0 0 0 1 1h2l5 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M14 8.5a4 4 0 0 1 0 7M17 6a7 7 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
+      '<b class="sv-notice-label">NOTICE:</b>'
+    this.noticeText = el('sv-notice-text', this.notice)
+    this.timerEl = el('sv-timer', root)
+    this.timerLabel = el('sv-timer-label', this.timerEl)
+    this.timerClock = document.createElement('time')
+    this.timerClock.className = 'sv-timer-clock'
+    this.timerEl.append(this.timerClock)
+    this.timerTick = setInterval(() => { if (this.timerInfo) this.timerClock.textContent = clockText(this.timerInfo.ends) }, 500)
     for (const i of [this.big, this.mark]) { i.alt = ''; i.onerror = () => { i.style.display = 'none' } }
   }
+
+  destroy() { clearInterval(this.timerTick) }
 
   update(f: Frame) {
     this.frame = f
@@ -75,8 +101,17 @@ export class SlideView {
     const notice = f.notice ?? ''
     if (notice !== this.noticeNow) {
       this.noticeNow = notice
-      this.notice.textContent = notice
+      this.noticeText.textContent = notice
       this.notice.classList.toggle('in', !!notice)
+    }
+
+    const timerKey = JSON.stringify(f.timer)
+    if (timerKey !== this.timerKey) {
+      this.timerKey = timerKey
+      this.timerInfo = f.timer
+      this.timerLabel.textContent = f.timer?.label ?? ''
+      this.timerClock.textContent = f.timer ? clockText(f.timer.ends) : ''
+      this.timerEl.classList.toggle('in', !!f.timer)
     }
   }
 

@@ -46,6 +46,15 @@ pub enum Screen {
     Logo,
 }
 
+/// A countdown to a fixed moment, e.g. "Starting in" ticking down to the service's start time.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Timer {
+    /// Unix seconds it counts down to. The ticking itself happens on the output page, from the clock it's already drawing.
+    pub ends: i64,
+    pub label: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Live {
@@ -55,6 +64,8 @@ pub struct Live {
     pub revision: u64,
     /// A notice banner, shown over whatever else is on screen until cleared. Never replaces `live`.
     pub notice: Option<String>,
+    /// A countdown clock, shown over whatever else is on screen until cleared. Never replaces `live`.
+    pub timer: Option<Timer>,
 }
 
 /// Exactly what an output window needs, and nothing more.
@@ -71,6 +82,7 @@ pub struct Frame {
     pub theme: Theme,
     pub logo: Logo,
     pub notice: Option<String>,
+    pub timer: Option<Timer>,
 }
 
 impl Live {
@@ -134,6 +146,17 @@ impl Live {
         self.touch();
     }
 
+    /// A timer sits over whatever is already live; it never touches `live` or `screen`.
+    pub fn set_timer(&mut self, ends: i64, label: String) {
+        self.timer = Some(Timer { ends, label });
+        self.touch();
+    }
+
+    pub fn clear_timer(&mut self) {
+        self.timer = None;
+        self.touch();
+    }
+
     pub fn frame(&self, theme: &Theme, logo: &Logo) -> Frame {
         let d = self.live.as_ref();
         Frame {
@@ -148,6 +171,7 @@ impl Live {
             theme: theme.clone(),
             logo: logo.clone(),
             notice: self.notice.clone(),
+            timer: self.timer.clone(),
         }
     }
 }
@@ -208,6 +232,22 @@ mod tests {
         assert!(f.slide.is_some());
         l.set_notice(None);
         assert!(l.frame(&Theme::default(), &Logo::default()).notice.is_none());
+    }
+
+    #[test]
+    fn a_timer_sits_over_the_live_slide_without_replacing_it() {
+        let mut l = Live::default();
+        l.put_live(deck(3));
+        l.toggle_screen(Screen::Black);
+        l.set_timer(1_800_000_000, "Starting in".into());
+        let f = l.frame(&Theme::default(), &Logo::default());
+        assert_eq!(f.timer.as_ref().unwrap().ends, 1_800_000_000);
+        assert_eq!(f.timer.as_ref().unwrap().label, "Starting in");
+        // Setting or clearing a timer is not a "move": it leaves the slide and the black screen alone.
+        assert_eq!(f.screen, Screen::Black);
+        assert!(f.slide.is_some());
+        l.clear_timer();
+        assert!(l.frame(&Theme::default(), &Logo::default()).timer.is_none());
     }
 
     #[test]

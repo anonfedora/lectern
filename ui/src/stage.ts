@@ -1,10 +1,11 @@
 import { listen } from '@tauri-apps/api/event'
 import { call, type Frame } from './api'
+import { clockText } from './slide'
 import './slide.css'
 import './stage.css'
 
 const root = document.getElementById('stage')!
-root.innerHTML = '<header><span id="t"></span><time id="c"></time></header><main id="now"></main><p id="ref"></p><section><h2>Next</h2><p id="next"></p></section>'
+root.innerHTML = '<header><span id="t"></span><span id="timer"></span><time id="c"></time></header><main id="now"></main><p id="ref"></p><section><h2>Next</h2><p id="next"></p></section>'
 const $ = (id: string) => document.getElementById(id)!
 let last: Frame | null = null
 
@@ -20,7 +21,10 @@ function draw(f: Frame) {
   now.style.fontSize = `${px}px`
   while (now.scrollHeight > now.clientHeight + 2 && px > 18) { px *= 0.93; now.style.fontSize = `${px}px` }
 }
-const tick = () => { $('c').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }
+const tick = () => {
+  $('c').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  $('timer').textContent = last?.timer ? `${last.timer.label} ${clockText(last.timer.ends)}` : ''
+}
 tick()
 setInterval(tick, 1000)
 listen<Frame>('frame', (e) => draw(e.payload)).then(() => call<Frame>('frame')).then(draw)

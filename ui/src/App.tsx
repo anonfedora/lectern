@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { call, type Boot, type Item, type Live, type ObsStatus, type Outputs, type Reference, type Service, type Settings, type StreamView, type Version } from './api'
-import { frameOf, Icon, Monitor } from './bits'
+import { Countdown, frameOf, Icon, Monitor } from './bits'
 import { Board } from './Board'
-import { Pictures, Scripture, Songs, Words } from './Find'
+import { CountdownForm, Pictures, Scripture, Songs, Words } from './Find'
 import { Look } from './Look'
 import { Plan } from './Plan'
 import { Setup } from './Setup'
@@ -152,13 +152,14 @@ export function App() {
           <div hidden={tab !== 'Scripture'} className="pane"><Scripture {...ctx} heard={heard[0]} /></div>
           {tab === 'Songs' && <div className="pane"><Songs {...ctx} /></div>}
           {tab === 'Pictures' && <div className="pane"><Pictures {...ctx} /></div>}
-          {tab === 'Words' && <div className="pane"><Words {...ctx} /></div>}
+          {tab === 'Words' && <div className="pane"><Words {...ctx} /><CountdownForm {...ctx} /></div>}
         </main>
         <aside className="screens">
           <section className={`out ${liveNow ? 'live' : ''}`}>
             <h2><span className="tally">{outputs.web ? 'Web page on screen' : liveNow ? 'On screen' : { show: 'Nothing on screen', black: 'Screen is black', clear: 'Words hidden', logo: 'Logo showing' }[live.screen]}</span><span>{live.live?.title}</span></h2>
             {live.notice && <div className="notice-row"><span className="notice-chip grow">{live.notice}</span><button onClick={() => call('notice_hide')}>Hide</button></div>}
-            <Monitor label={`On screen: ${live.live?.slides[live.live.index]?.body ?? 'nothing'}`} frame={frameOf(live.live, live.screen, boot.themes, settings, undefined, live.notice)} />
+            {live.timer && <div className="notice-row"><span className="notice-chip grow">{live.timer.label}: <Countdown ends={live.timer.ends} /></span><button onClick={() => call('timer_hide')}>Hide</button></div>}
+            <Monitor label={`On screen: ${live.live?.slides[live.live.index]?.body ?? 'nothing'}`} frame={frameOf(live.live, live.screen, boot.themes, settings, undefined, live.notice, live.timer)} />
             <div className="row">
               <button aria-label="Previous slide" onClick={() => call('step', { by: -1 })}><Icon name="left" /></button>
               <button className="grow" aria-pressed={live.screen === 'black'} onClick={() => call('screen', { mode: 'black' })}>Black<kbd>B</kbd></button>

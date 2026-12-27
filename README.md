@@ -47,6 +47,8 @@ Press **Plan**, then **New service**. Start from a template, an earlier service 
 
 Type a notice under **Words**, then show it. It doesn't take over the screen: an orange banner wipes in across the top, over whatever is already live, and stays until you press Hide.
 
+Right under it, **Countdown** sets a minutes-and-label timer ("Starting in", say) that ticks down in a corner of the projector and stage screen the same way — over whatever's already there, until you press Hide.
+
 ## Songs
 
 "Search free hymns online" (under Songs) searches a small public-domain and openly licensed hymn catalogue and imports straight in, already credited. For anything else — a CCLI-licensed modern song, say — paste the words into **New song**, press **Tidy formatting** to straighten out however the headers were written (`CHORUS`, `Verse 2:`, `pre-chorus`, however), and fill in Author or Copyright.

@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import type { Deck, Frame, Live, Settings, Slide, Theme } from './api'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Deck, Frame, Live, Settings, Slide, Theme, Timer } from './api'
 import { SlideView } from './slide'
 
 const paths: Record<string, string> = {
@@ -34,18 +34,28 @@ export function Monitor({ frame, label }: { frame: Frame; label: string }) {
     const o = new ResizeObserver(() => view.current?.redraw())
     o.observe(host.current!)
     document.fonts.ready.then(() => view.current?.redraw())
-    return () => { o.disconnect(); host.current?.replaceChildren() }
+    return () => { o.disconnect(); view.current?.destroy(); host.current?.replaceChildren() }
   }, [])
   useEffect(() => { view.current?.update(frame) })
   return <div className="monitor" ref={host} role="img" aria-label={label} />
 }
 
-export function frameOf(deck: Deck | null, screen: Live['screen'], themes: Theme[], s: Settings, slide?: Slide, notice: string | null = null): Frame {
+export function frameOf(deck: Deck | null, screen: Live['screen'], themes: Theme[], s: Settings, slide?: Slide, notice: string | null = null, timer: Timer | null = null): Frame {
   const id = deck?.kind === 'song' ? s.songTheme : s.theme
   return {
     revision: 0, screen, kind: deck?.kind ?? 'scripture', slide: slide ?? deck?.slides[deck.index] ?? null, next: null, title: deck?.title ?? '', position: 0, total: 0,
-    theme: themes.find((t) => t.id === id) ?? themes[0], logo: s.logo, notice,
+    theme: themes.find((t) => t.id === id) ?? themes[0], logo: s.logo, notice, timer,
   }
+}
+
+/** Ticks on its own, client-side, from the clock this computer already has — no need to ask the backend again each second. */
+export function Countdown({ ends }: { ends: number }) {
+  const [now, setNow] = useState(() => Date.now() / 1000)
+  useEffect(() => { const t = setInterval(() => setNow(Date.now() / 1000), 1000); return () => clearInterval(t) }, [])
+  const left = Math.max(0, Math.round(ends - now))
+  const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), s = left % 60
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return <time>{h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`}</time>
 }
 
 export const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) => (

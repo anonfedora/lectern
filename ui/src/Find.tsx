@@ -198,3 +198,21 @@ export function Words({ run, add }: Ctx) {
     </form>
   )
 }
+
+export function CountdownForm({ run, live }: Ctx) {
+  const [minutes, setMinutes] = useState('10')
+  const [label, setLabel] = useState('Starting in')
+  const n = Number(minutes)
+  const ok = Number.isFinite(n) && n > 0
+  return (
+    <form className="form" onSubmit={(e) => { e.preventDefault(); run(call('timer_start', { seconds: Math.round(n * 60), label })) }}>
+      <h2>Countdown</h2>
+      <div className="row">
+        <Field label="Minutes"><input type="number" min="1" step="1" value={minutes} onChange={(e) => setMinutes(e.target.value)} /></Field>
+        <Field label="Label"><input value={label} onChange={(e) => setLabel(e.target.value)} /></Field>
+      </div>
+      <p className="quiet">Counts down on the projector and stage screen, over whatever is already there, until you press Hide.</p>
+      <div className="row"><button className="show" disabled={!ok}>{live.timer ? 'Restart' : 'Start'}</button>{live.timer && <button type="button" onClick={() => run(call('timer_hide'))}>Hide</button>}</div>
+    </form>
+  )
+}

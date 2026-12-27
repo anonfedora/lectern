@@ -15,6 +15,7 @@ use serde::{Serialize, Serializer};
 use serde_json::json;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, State};
 
 pub struct Fail(pub String);
@@ -138,6 +139,18 @@ pub fn show_text(app: AppHandle, s: S, title: String, body: String, live: bool) 
 }
 #[tauri::command]
 pub fn notice_hide(app: AppHandle, s: S) { lock(&s.live).set_notice(None); s.publish(&app); }
+
+/// `seconds` counts down from now; the output page does the ticking itself from `ends`, same as its own clock.
+#[tauri::command]
+pub fn timer_start(app: AppHandle, s: S, seconds: i64, label: String) -> Out<()> {
+    if seconds <= 0 { return Err(Fail("Pick a time in the future first.".into())); }
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    lock(&s.live).set_timer(now + seconds, if label.trim().is_empty() { "Starting in".into() } else { label });
+    s.publish(&app);
+    Ok(())
+}
+#[tauri::command]
+pub fn timer_hide(app: AppHandle, s: S) { lock(&s.live).clear_timer(); s.publish(&app); }
 
 #[tauri::command]
 pub fn preview_go(app: AppHandle, s: S, index: usize) { lock(&s.live).preview_go(index); s.publish(&app); }
