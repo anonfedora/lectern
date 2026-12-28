@@ -35,6 +35,7 @@ export class SlideView {
   private timerEl: HTMLElement
   private timerLabel: HTMLElement
   private timerClock: HTMLElement
+  private timerBig: HTMLElement
   private timerKey = ''
   private timerInfo: Timer | null = null
   private timerTick: ReturnType<typeof setInterval>
@@ -58,11 +59,23 @@ export class SlideView {
     this.timerClock = document.createElement('time')
     this.timerClock.className = 'sv-timer-clock'
     this.timerEl.append(this.timerClock)
-    this.timerTick = setInterval(() => { if (this.timerInfo) this.timerClock.textContent = clockText(this.timerInfo.ends) }, 500)
+    this.timerBig = el('sv-timer-big', root)
+    this.timerTick = setInterval(() => this.applyTimer(), 500)
     for (const i of [this.big, this.mark]) { i.alt = ''; i.onerror = () => { i.style.display = 'none' } }
   }
 
   destroy() { clearInterval(this.timerTick) }
+
+  /** The corner clock and, inside the last 20 seconds, a large one in the middle of the screen. */
+  private applyTimer() {
+    const t = this.timerInfo
+    this.timerClock.textContent = t ? clockText(t.ends) : ''
+    this.timerEl.classList.toggle('in', !!t)
+    const left = t ? Math.ceil(t.ends - Date.now() / 1000) : 0
+    const big = !!t && left > 0 && left <= 20
+    this.timerBig.textContent = big ? String(left) : ''
+    this.timerBig.classList.toggle('in', big)
+  }
 
   update(f: Frame) {
     this.frame = f
@@ -110,8 +123,7 @@ export class SlideView {
       this.timerKey = timerKey
       this.timerInfo = f.timer
       this.timerLabel.textContent = f.timer?.label ?? ''
-      this.timerClock.textContent = f.timer ? clockText(f.timer.ends) : ''
-      this.timerEl.classList.toggle('in', !!f.timer)
+      this.applyTimer()
     }
   }
 

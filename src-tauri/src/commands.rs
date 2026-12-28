@@ -3,7 +3,7 @@ use lectern_core::{
     bible::{Bible, Verse, Version},
     books::{Book, BOOKS},
     formats,
-    live::{Deck, Kind, Live, Screen, Slide},
+    live::{Cue, Deck, Kind, Live, Screen, Slide},
     reference::{parse_typed, Reference},
     service::{printable, read_share, write_share, Service, Summary},
     songs::{slides, tidy, Song},
@@ -85,7 +85,12 @@ fn put(app: &AppHandle, s: &App, deck: Deck, live: bool) {
 
 pub fn show_reference(app: &AppHandle, s: &App, version: Option<&str>, r: &Reference, live: bool) -> Result<(), Error> {
     let set = lock(&s.settings).clone();
-    let deck = scripture_deck(&lock(&s.bible), &set, version.unwrap_or(&set.version), r)?;
+    let version = version.unwrap_or(&set.version);
+    let b = lock(&s.bible);
+    let deck = scripture_deck(&b, &set, version, r)?;
+    let label = r.label(b.is_hausa(version));
+    drop(b);
+    lock(&s.live).note_recent(Cue { reference: r.clone(), label });
     put(app, s, deck, live);
     Ok(())
 }
@@ -151,6 +156,24 @@ pub fn timer_start(app: AppHandle, s: S, seconds: i64, label: String) -> Out<()>
 }
 #[tauri::command]
 pub fn timer_hide(app: AppHandle, s: S) { lock(&s.live).clear_timer(); s.publish(&app); }
+
+/// Lined up to read next, in order; doesn't touch `preview` or `live` until it's used.
+#[tauri::command]
+pub fn queue_add(app: AppHandle, s: S, reference: Reference) {
+    let set = lock(&s.settings).clone();
+    let label = reference.label(lock(&s.bible).is_hausa(&set.version));
+    lock(&s.live).queue_add(Cue { reference, label });
+    s.publish(&app);
+}
+#[tauri::command]
+pub fn queue_remove(app: AppHandle, s: S, index: usize) { lock(&s.live).queue_remove(index); s.publish(&app); }
+/// Takes the item at `index` out of the queue and puts it under Ready, same as finding it again.
+#[tauri::command]
+pub fn queue_use(app: AppHandle, s: S, index: usize) -> Out<()> {
+    let cue = lock(&s.live).queue_remove(index).ok_or_else(|| Fail("That item isn't in the queue any more.".into()))?;
+    show_reference(&app, &s, None, &cue.reference, false)?;
+    Ok(())
+}
 
 #[tauri::command]
 pub fn preview_go(app: AppHandle, s: S, index: usize) { lock(&s.live).preview_go(index); s.publish(&app); }

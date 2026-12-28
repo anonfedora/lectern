@@ -45,4 +45,12 @@
 }
 .sv-timer.in { opacity: 1; transform: scale(1); }
 .sv-timer-clock { font-variant-numeric: tabular-nums; font-weight: 700; }
-@media (prefers-reduced-motion: reduce) { .sv-bg, .sv-layer, .sv-notice, .sv-timer { transition: none !important; } }
+
+/* The last 20 seconds get a big number in the middle too, a bit see-through so it never fully hides the slide. */
+.sv-timer-big {
+  inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center;
+  font: 700 28vh/1 "Fira Sans", sans-serif; color: rgba(255, 255, 255, .55); text-shadow: 0 .02em .1em rgba(0, 0, 0, .4);
+  font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 200ms ease; pointer-events: none;
+}
+.sv-timer-big.in { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .sv-bg, .sv-layer, .sv-notice, .sv-timer, .sv-timer-big { transition: none !important; } }

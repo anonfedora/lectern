@@ -11,7 +11,7 @@ Lectern words (web page) ─────────┘    └── Lectern cha
 
 ## Set up once
 
-1. **Lectern:** Stream, turn on "Send words to OBS", press Copy.
+1. **Lectern:** Stream, turn on "Send words to OBS", press Copy. "Place" defaults to "Bottom of the picture" — a caption box centred near the bottom of the frame, over the camera, for both Bible verses and songs. "Top of the picture" and "Whole picture, same as the projector" are the other choices.
 2. **OBS:** in your camera scene, Sources, +, Browser. Paste the address. Width 1920, height 1080. Leave the custom CSS as it is. Drag it above the camera in the list.
 3. **OBS:** Tools, WebSocket Server Settings, turn on "Enable WebSocket server". Press Show Connect Info and copy the password.
 4. **Lectern:** Stream, turn on "Connect to OBS", paste the password and press Save password.

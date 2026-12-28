@@ -1,8 +1,17 @@
 //! What the projector shows. One small state machine, saved after every change
 //! so a restart puts the same slide back on screen.
 
+use crate::reference::Reference;
 use crate::theme::{Logo, Theme};
 use serde::{Deserialize, Serialize};
+
+/// A reference with its label already worked out, so neither the recent list nor the queue
+/// needs to know which Bible version or language it came from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Cue {
+    pub reference: Reference,
+    pub label: String,
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -66,6 +75,10 @@ pub struct Live {
     pub notice: Option<String>,
     /// A countdown clock, shown over whatever else is on screen until cleared. Never replaces `live`.
     pub timer: Option<Timer>,
+    /// References shown, newest first, capped — for quick recall. Never shown to the congregation.
+    pub recent: Vec<Cue>,
+    /// References lined up to read next, in order. Never shown to the congregation.
+    pub queue: Vec<Cue>,
 }
 
 /// Exactly what an output window needs, and nothing more.
@@ -155,6 +168,23 @@ impl Live {
     pub fn clear_timer(&mut self) {
         self.timer = None;
         self.touch();
+    }
+
+    /// Newest first, capped, and a reference already at the front doesn't make a second entry.
+    pub fn note_recent(&mut self, cue: Cue) {
+        if self.recent.first().is_some_and(|c| c.reference == cue.reference) { return; }
+        self.recent.retain(|c| c.reference != cue.reference);
+        self.recent.insert(0, cue);
+        self.recent.truncate(12);
+        self.touch();
+    }
+
+    pub fn queue_add(&mut self, cue: Cue) { self.queue.push(cue); self.touch(); }
+
+    pub fn queue_remove(&mut self, index: usize) -> Option<Cue> {
+        if index >= self.queue.len() { return None; }
+        self.touch();
+        Some(self.queue.remove(index))
     }
 
     pub fn frame(&self, theme: &Theme, logo: &Logo) -> Frame {
@@ -248,6 +278,40 @@ mod tests {
         assert!(f.slide.is_some());
         l.clear_timer();
         assert!(l.frame(&Theme::default(), &Logo::default()).timer.is_none());
+    }
+
+    fn cue(book: u8, chapter: u16, verse: u16) -> Cue {
+        Cue { reference: Reference { book, chapter, verse: Some(verse), verse_end: None }, label: format!("Book {book} {chapter}:{verse}") }
+    }
+
+    #[test]
+    fn recent_is_newest_first_capped_and_never_repeats_itself() {
+        let mut l = Live::default();
+        for i in 1..=14 { l.note_recent(cue(43, 3, i)); }
+        assert_eq!(l.recent.len(), 12);
+        assert_eq!(l.recent[0].reference.verse, Some(14));
+        // Noting the same reference again (it's already at the front) doesn't duplicate it.
+        let before = l.recent.len();
+        l.note_recent(cue(43, 3, 14));
+        assert_eq!(l.recent.len(), before);
+        // Noting an older one again moves it back to the front instead of living twice.
+        l.note_recent(cue(43, 3, 10));
+        assert_eq!(l.recent[0].reference.verse, Some(10));
+        assert_eq!(l.recent.iter().filter(|c| c.reference.verse == Some(10)).count(), 1);
+    }
+
+    #[test]
+    fn queue_is_first_in_first_out_and_removing_twice_is_safe() {
+        let mut l = Live::default();
+        l.queue_add(cue(43, 3, 16));
+        l.queue_add(cue(45, 8, 28));
+        assert_eq!(l.queue.len(), 2);
+        let first = l.queue_remove(0).unwrap();
+        assert_eq!(first.reference.chapter, 3);
+        assert_eq!(l.queue.len(), 1);
+        assert_eq!(l.queue[0].reference.chapter, 8);
+        // An index that's no longer there neither panics nor returns something.
+        assert!(l.queue_remove(5).is_none());
     }
 
     #[test]
