@@ -81,3 +81,5 @@ Lectern's speech recognition hasn't been tuned on real Nigerian-accented recordi
 Either way, the scrolling text at the top of the operator bar is the actual live transcript — watch it while you talk to see exactly what's being heard, which tells you which of the two you're looking at.
 
 If recognition seems poor across the board rather than on specific words, check **Setup → Listening → Listen to** first — input quality (a mixer feed vs. a built-in laptop mic) affects accuracy more than anything else.
+
+With **Language spoken: Hausa and English**, the model understands 1,600 languages at once with no way to tell it which one you mean — unclear audio can make it guess an entirely different one and answer in its script instead of yours. Lectern now only ever accepts Latin-script answers (English or Hausa's ɓ ɗ ƙ ƴ); anything else — Arabic script has been seen — is treated as nothing heard, rather than shown on screen.

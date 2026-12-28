@@ -144,6 +144,10 @@ fn agc(a: &[f32], envelope: &mut f32) -> Vec<f32> {
     a.iter().map(|s| (s * gain).clamp(-1.0, 1.0)).collect()
 }
 
+/// Basic Latin through IPA Extensions: plain English letters, and Hausa's ɓ ɗ ƙ ƴ. Digits,
+/// spaces and punctuation are script-neutral and always allowed through.
+fn in_expected_script(s: &str) -> bool { s.chars().filter(|c| c.is_alphabetic()).all(|c| (c as u32) <= 0x2AF) }
+
 struct Session { ear: Ear, last: String, level_at: Instant, peak: f32, agc: f32 }
 
 enum Ear {
@@ -244,7 +248,12 @@ impl Both {
         let s = self.rec.create_stream();
         s.accept_waveform(RATE as i32, a);
         self.rec.decode(&s);
-        s.get_result().map(|r| r.text.trim().to_lowercase()).unwrap_or_default()
+        let text = s.get_result().map(|r| r.text.trim().to_lowercase()).unwrap_or_default();
+        // This model answers in whichever of its 1600 languages it guesses, with no way to tell
+        // it we only ever mean English or Hausa. Unclear or heavily-accented audio can make it
+        // guess a completely different script — so anything outside Latin script (which covers
+        // English and Hausa's ɓɗƙƴ) is a wrong guess, not an answer, and is treated as silence.
+        if in_expected_script(&text) { text } else { String::new() }
     }
 
     /// (words, whether the speaker has paused), when there is something new to say.
@@ -288,6 +297,16 @@ fn from_wav(s: &mut Session, path: &str, realtime: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_a_script_other_than_english_or_hausa() {
+        assert!(in_expected_script("romans three twenty three"));
+        assert!(in_expected_script("ɓuɗe littafin romawa sura uku aya ashirin da uku")); // Hausa
+        assert!(in_expected_script("psalm 23:1 — the lord is my shepherd."));
+        // The omnilingual model guessing a different language entirely must not pass through.
+        assert!(!in_expected_script("افتح رومية الاصحاح الثالث")); // Arabic
+        assert!(!in_expected_script("romans three ثلاثة وعشرون")); // mixed: one wrong-script word is enough
+    }
 
     #[test]
     fn agc_lifts_a_quiet_voice_without_blasting_a_loud_one() {
