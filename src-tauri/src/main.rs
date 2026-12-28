@@ -108,7 +108,7 @@ fn main() {
             commands::preview_go, commands::take, commands::step, commands::go, commands::screen, commands::use_version,
             commands::songs_search, commands::song_get, commands::song_save, commands::song_delete, commands::songs_import, commands::bible_import, commands::bible_remove,
             commands::song_tidy, commands::settings_save, commands::service_save, commands::services_list, commands::service_open, commands::service_new, commands::service_delete, commands::service_restore,
-            commands::service_export, commands::service_import, commands::service_print, stream::stream_get, stream::stream_save, stream::stream_scene, commands::media_add, commands::toggle_fullscreen, commands::notice_hide,
+            commands::service_export, commands::service_import, commands::service_print, stream::stream_get, stream::stream_save, stream::stream_scene, commands::media_add, commands::toggle_fullscreen, commands::notice_hide, commands::notice_show,
             commands::timer_start, commands::timer_hide, commands::queue_add, commands::queue_remove, commands::queue_use,
             pictures::pictures_search, pictures::picture_get, songs_online::hymns_search_online,
             outputs::frame, outputs::pulse, outputs::outputs, outputs::output_open, outputs::output_close, outputs::web_show, outputs::web_hide,

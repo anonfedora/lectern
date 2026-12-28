@@ -30,8 +30,12 @@ export class SlideView {
   private words = ''
   private bgNow = ''
   private notice: HTMLElement
-  private noticeText: HTMLElement
+  private noticeViewport: HTMLElement
+  private noticeTrack: HTMLElement
+  private noticeCopyA: HTMLElement
+  private noticeCopyB: HTMLElement
   private noticeNow = ''
+  private noticeMeasureKey = ''
   private timerEl: HTMLElement
   private timerLabel: HTMLElement
   private timerClock: HTMLElement
@@ -52,8 +56,13 @@ export class SlideView {
     this.notice = el('sv-notice', root)
     this.notice.innerHTML =
       '<svg class="sv-notice-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10v4a1 1 0 0 0 1 1h2l5 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M14 8.5a4 4 0 0 1 0 7M17 6a7 7 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
+      '<span class="sv-notice-div"></span>' +
       '<b class="sv-notice-label">NOTICE:</b>'
-    this.noticeText = el('sv-notice-text', this.notice)
+    this.noticeViewport = el('sv-notice-text', this.notice)
+    this.noticeTrack = el('sv-notice-track', this.noticeViewport)
+    this.noticeCopyA = document.createElement('span')
+    this.noticeCopyB = document.createElement('span')
+    this.noticeTrack.append(this.noticeCopyA, this.noticeCopyB)
     this.timerEl = el('sv-timer', root)
     this.timerLabel = el('sv-timer-label', this.timerEl)
     this.timerClock = document.createElement('time')
@@ -75,6 +84,24 @@ export class SlideView {
     const big = !!t && left > 0 && left <= 20
     this.timerBig.textContent = big ? String(left) : ''
     this.timerBig.classList.toggle('in', big)
+  }
+
+  /** Fits on one line when it can; otherwise scrolls right-to-left, looping, instead of wrapping or widening the bar. */
+  private applyNoticeScroll(text: string) {
+    this.noticeTrack.classList.remove('scrolling')
+    this.noticeCopyB.textContent = ''
+    this.noticeCopyB.style.marginLeft = '0'
+    const viewport = this.noticeViewport.clientWidth
+    const width = this.noticeCopyA.scrollWidth
+    if (width <= viewport) return
+    const gap = Math.max(32, viewport * 0.1)
+    this.noticeCopyB.textContent = text
+    this.noticeCopyB.style.marginLeft = `${gap}px`
+    const shift = width + gap
+    this.noticeTrack.style.setProperty('--sv-shift', `${shift}px`)
+    // Fast enough to be unmistakably moving within a glance, not a slow crawl that reads as still.
+    this.noticeTrack.style.setProperty('--sv-duration', `${Math.max(3, shift / 120)}s`)
+    this.noticeTrack.classList.add('scrolling')
   }
 
   update(f: Frame) {
@@ -114,9 +141,14 @@ export class SlideView {
     const notice = f.notice ?? ''
     if (notice !== this.noticeNow) {
       this.noticeNow = notice
-      this.noticeText.textContent = notice
+      this.noticeCopyA.textContent = notice
       this.notice.classList.toggle('in', !!notice)
     }
+    // Re-measure whenever the text or the available width changes — never while either is the same,
+    // so an already-running scroll doesn't restart and stutter.
+    const measureKey = notice + '|' + this.root.clientWidth
+    if (notice && measureKey !== this.noticeMeasureKey) { this.noticeMeasureKey = measureKey; this.applyNoticeScroll(notice) }
+    else if (!notice) { this.noticeMeasureKey = '' }
 
     const timerKey = JSON.stringify(f.timer)
     if (timerKey !== this.timerKey) {

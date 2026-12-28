@@ -199,15 +199,25 @@ export function Pictures({ run, add, say }: Ctx) {
   </>
 }
 
-export function Words({ run, add }: Ctx) {
+export function Words({ run, add, live }: Ctx) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
+  const [after, setAfter] = useState('')
   const ok = body.trim().length > 0
+  const showing = !!live.notice
+  const seconds = after.trim() ? Math.max(1, Math.round(Number(after))) : null
+  const show = () => run(call('notice_show', { text: body, seconds }))
   return (
-    <form className="form" onSubmit={(e) => { e.preventDefault(); run(call('show_text', { title: title || 'Notice', body, live: false })) }}>
-      <Field label="Name"><input placeholder="Notices" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
-      <Field label="Words to show" hint="Leave an empty line between notices. Shown live, they run together on one banner across the top of the screen."><textarea rows={10} value={body} onChange={(e) => setBody(e.target.value)} /></Field>
-      <div className="row"><button className="show" disabled={!ok}>Get ready</button><button type="button" disabled={!ok} onClick={() => add({ kind: 'text', title: title || 'Notice', body })}>Add to service</button></div>
+    <form className="form" onSubmit={(e) => { e.preventDefault(); show() }}>
+      <Field label="Words to show" hint="Shown live, it becomes a thin banner across the top of the screen — it never replaces what's already there."><textarea rows={8} value={body} onChange={(e) => setBody(e.target.value)} /></Field>
+      <Field label="Hide after (seconds)" hint="Leave blank to stay until you press Hide."><input type="number" min={1} step={1} placeholder="Stays on" value={after} onChange={(e) => setAfter(e.target.value)} /></Field>
+      <div className="row">
+        <button className="show" type="submit" disabled={!ok || showing}>Show</button>
+        <button type="button" disabled={!ok || !showing} onClick={show}>Update</button>
+        <button type="button" disabled={!showing} onClick={() => call('notice_hide')}>Hide</button>
+      </div>
+      <Field label="Name" hint="Only used below, for planning it into a service."><input placeholder="Notices" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+      <div className="row"><button type="button" disabled={!ok} onClick={() => add({ kind: 'text', title: title || 'Notice', body })}>Add to service</button></div>
     </form>
   )
 }

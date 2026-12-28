@@ -45,7 +45,7 @@ Press **Plan**, then **New service**. Start from a template, an earlier service 
 
 ## Notices
 
-Type a notice under **Words**, then show it. It doesn't take over the screen: an orange banner wipes in across the top, over whatever is already live, and stays until you press Hide.
+Type a notice under **Words**, then press Show. It never takes over the screen: a thin orange bar slides in across the very top, over whatever is already live, which keeps playing/showing untouched underneath. Update changes the wording in place; Hide restores the screen exactly as it was. An optional "hide after" setting clears it on its own.
 
 Right under it, **Countdown** sets a minutes-and-label timer ("Starting in", say) that ticks down in a corner of the projector and stage screen the same way — over whatever's already there, until you press Hide.
 

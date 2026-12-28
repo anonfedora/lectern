@@ -15,7 +15,7 @@ use serde::{Serialize, Serializer};
 use serde_json::json;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, State};
 
 pub struct Fail(pub String);
@@ -144,6 +144,25 @@ pub fn show_text(app: AppHandle, s: S, title: String, body: String, live: bool) 
 }
 #[tauri::command]
 pub fn notice_hide(app: AppHandle, s: S) { lock(&s.live).set_notice(None); s.publish(&app); }
+
+/// The operator's direct way to show or update the notice bar — never a slide, never touches
+/// `live`/`preview`. `seconds`, if given, hides it again on its own unless a newer notice replaces
+/// it first (the token guards against that race).
+#[tauri::command]
+pub fn notice_show(app: AppHandle, s: S, text: String, seconds: Option<u64>) -> Out<()> {
+    let text = text.trim();
+    if text.is_empty() { return Err(Fail("Write something to show first.".into())); }
+    let token = lock(&s.live).set_notice(Some(text.to_string()));
+    s.publish(&app);
+    if let Some(secs) = seconds.filter(|s| *s > 0) {
+        let (a, st) = (app.clone(), s.inner().clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(secs));
+            if lock(&st.live).clear_notice_if(token) { st.publish(&a); }
+        });
+    }
+    Ok(())
+}
 
 /// `seconds` counts down from now; the output page does the ticking itself from `ends`, same as its own clock.
 #[tauri::command]

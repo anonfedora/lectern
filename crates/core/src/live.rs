@@ -73,6 +73,8 @@ pub struct Live {
     pub revision: u64,
     /// A notice banner, shown over whatever else is on screen until cleared. Never replaces `live`.
     pub notice: Option<String>,
+    /// Bumped every time `notice` is set or cleared — lets a delayed auto-hide check it's still current.
+    pub notice_token: u64,
     /// A countdown clock, shown over whatever else is on screen until cleared. Never replaces `live`.
     pub timer: Option<Timer>,
     /// References shown, newest first, capped — for quick recall. Never shown to the congregation.
@@ -154,9 +156,26 @@ impl Live {
     }
 
     /// A notice sits over whatever is already live; it never touches `live` or `screen`.
-    pub fn set_notice(&mut self, text: Option<String>) {
+    /// Returns a token identifying this exact notice, so a delayed auto-hide can tell whether
+    /// it's still the same one before clearing it (see `clear_notice_if`).
+    pub fn set_notice(&mut self, text: Option<String>) -> u64 {
         self.notice = text;
+        self.notice_token += 1;
         self.touch();
+        self.notice_token
+    }
+
+    /// Clears the notice only if it's still the one `token` identifies — an older auto-hide
+    /// waking up after a newer notice replaced it must not clear that newer one.
+    pub fn clear_notice_if(&mut self, token: u64) -> bool {
+        if self.notice.is_some() && self.notice_token == token {
+            self.notice = None;
+            self.notice_token += 1;
+            self.touch();
+            true
+        } else {
+            false
+        }
     }
 
     /// A timer sits over whatever is already live; it never touches `live` or `screen`.
@@ -262,6 +281,65 @@ mod tests {
         assert!(f.slide.is_some());
         l.set_notice(None);
         assert!(l.frame(&Theme::default(), &Logo::default()).notice.is_none());
+    }
+
+    // The three checks below match the bug report's numbering exactly: a notice must never
+    // replace, move or resize the live slide, must survive a slide change, and Hide must put
+    // things back exactly as they were.
+
+    #[test]
+    fn check_1_a_notice_over_a_verse_leaves_the_verse_showing() {
+        let mut l = Live::default();
+        l.put_live(deck(3));
+        l.go(1);
+        let before = l.frame(&Theme::default(), &Logo::default());
+        l.set_notice(Some("Choir practice moves to Thursday".into()));
+        let after = l.frame(&Theme::default(), &Logo::default());
+        assert_eq!(after.notice.as_deref(), Some("Choir practice moves to Thursday"));
+        // The verse itself — kind, slide, position, screen — is untouched.
+        assert_eq!(after.slide, before.slide);
+        assert_eq!(after.screen, before.screen);
+        assert_eq!(after.kind, before.kind);
+        assert_eq!(after.position, before.position);
+    }
+
+    #[test]
+    fn check_3_changing_slides_while_a_notice_is_on_leaves_the_notice() {
+        let mut l = Live::default();
+        l.put_live(deck(3));
+        l.set_notice(Some("Stay after for refreshments".into()));
+        assert!(l.step(1));
+        assert_eq!(l.frame(&Theme::default(), &Logo::default()).notice.as_deref(), Some("Stay after for refreshments"));
+        assert!(l.go(0));
+        assert_eq!(l.frame(&Theme::default(), &Logo::default()).notice.as_deref(), Some("Stay after for refreshments"));
+        l.toggle_screen(Screen::Black);
+        assert_eq!(l.frame(&Theme::default(), &Logo::default()).notice.as_deref(), Some("Stay after for refreshments"));
+    }
+
+    #[test]
+    fn check_4_hiding_the_notice_restores_the_screen_exactly() {
+        let mut l = Live::default();
+        l.put_live(deck(3));
+        l.go(2);
+        let before = l.frame(&Theme::default(), &Logo::default());
+        l.set_notice(Some("Choir practice moves to Thursday".into()));
+        l.set_notice(None);
+        let after = l.frame(&Theme::default(), &Logo::default());
+        assert!(after.notice.is_none());
+        assert_eq!(after.slide, before.slide);
+        assert_eq!(after.screen, before.screen);
+        assert_eq!(after.position, before.position);
+        assert_eq!(after.total, before.total);
+    }
+
+    #[test]
+    fn a_stale_auto_hide_never_clears_a_newer_notice() {
+        let mut l = Live::default();
+        let first = l.set_notice(Some("First notice".into()));
+        // The operator changes their mind before the first notice's timer fires.
+        l.set_notice(Some("Second notice".into()));
+        assert!(!l.clear_notice_if(first), "an old token must not clear a newer notice");
+        assert_eq!(l.notice.as_deref(), Some("Second notice"));
     }
 
     #[test]
