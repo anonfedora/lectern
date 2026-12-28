@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { open as pick } from '@tauri-apps/plugin-dialog'
-import { call, type Background, type Deck, type Theme } from './api'
+import { call, type Background, type Deck, type Theme, type Transition } from './api'
 import type { Ctx } from './App'
 import { Field, frameOf, Modal, Monitor, Switch } from './bits'
 
@@ -63,6 +63,14 @@ export function Look({ boot, settings, live, save, run }: Ctx) {
           <Field label="Place on screen"><select value={theme.position} onChange={(e) => change({ position: e.target.value })}><option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></Field>
         </div>
         <Switch label="Shadow behind words" on={theme.shadow} set={(shadow) => change({ shadow })} />
+        <div className="cols">
+          <Field label="Change by"><select value={theme.transition.kind} onChange={(e) => change({ transition: { ...theme.transition, kind: e.target.value as Transition['kind'] } })}>
+            <option value="fade">Fade</option>
+            <option value="slide">Slide</option>
+            <option value="cut">Cut (no animation)</option>
+          </select></Field>
+          {theme.transition.kind !== 'cut' && <Field label={`Speed ${theme.transition.ms}ms`}><input type="range" min={100} max={800} step={20} value={theme.transition.ms} onChange={(e) => change({ transition: { ...theme.transition, ms: Number(e.target.value) } })} /></Field>}
+        </div>
         {!theme.builtIn && <button className="del" onClick={remove}>Delete this look</button>}
         <h2>Church logo</h2>
         <button onClick={async () => { const f = await image(); if (typeof f === 'string') { const path = await run(call<string>('media_add', { path: f })); if (path) setLogo({ path, watermark: true }) } }}>{logo.path ? 'Change logo' : 'Choose logo'}</button>

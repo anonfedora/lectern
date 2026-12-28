@@ -8,6 +8,19 @@ pub enum Background {
     Image { path: String, dim: u8 },
 }
 
+/// How one slide replaces another. Belongs to the theme, not a global setting, so a quiet Lent
+/// theme can stay on a slow fade while a livelier one pushes slides in from the side.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Transition {
+    /// "cut" | "fade" | "slide"
+    pub kind: String,
+    pub ms: u32,
+}
+impl Default for Transition {
+    fn default() -> Self { Self { kind: "fade".into(), ms: 180 } }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Theme {
@@ -25,6 +38,7 @@ pub struct Theme {
     /// Largest text size, as a percentage of screen height. Long verses shrink from here.
     pub max_size: f32,
     pub shadow: bool,
+    pub transition: Transition,
     pub built_in: bool,
 }
 
@@ -35,7 +49,7 @@ impl Default for Theme {
 pub fn built_in() -> Vec<Theme> {
     let t = |id: &str, name: &str, bg: Background, font: &str, text: &str, accent: &str, align: &str, shadow: bool| Theme {
         id: id.into(), name: name.into(), background: bg, font: font.into(), text: text.into(), accent: accent.into(),
-        align: align.into(), position: "middle".into(), max_size: 9.0, shadow, built_in: true,
+        align: align.into(), position: "middle".into(), max_size: 9.0, shadow, transition: Transition::default(), built_in: true,
     };
     let g = |from: &str, to: &str, angle| Background::Gradient { from: from.into(), to: to.into(), angle };
     let c = |x: &str| Background::Color { color: x.into() };
@@ -85,4 +99,26 @@ pub struct Logo {
 }
 impl Default for Logo {
     fn default() -> Self { Self { path: None, watermark: false, corner: "br".into(), size: 10.0, opacity: 70 } }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_built_in_theme_keeps_the_old_fade_by_default() {
+        for theme in built_in() {
+            assert_eq!(theme.transition.kind, "fade", "{}", theme.id);
+            assert_eq!(theme.transition.ms, 180, "{}", theme.id);
+        }
+    }
+
+    #[test]
+    fn a_theme_saved_before_transitions_existed_still_loads() {
+        // No "transition" key at all, as an old settings.json would have.
+        let old = r##"{"id":"evening","name":"Evening service","background":{"kind":"color","color":"#000"},
+            "font":"serif","text":"#fff","accent":"#fff","align":"center","position":"middle","maxSize":9,"shadow":false,"builtIn":true}"##;
+        let theme: Theme = serde_json::from_str(old).unwrap();
+        assert_eq!(theme.transition, Transition::default());
+    }
 }

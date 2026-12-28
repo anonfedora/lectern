@@ -120,10 +120,25 @@ export class SlideView {
       const [next, old] = [this.layers[1 - this.front], this.layers[this.front]]
       next.replaceChildren()
       if (slide) draw(next, slide, t, f.kind, this.root.clientWidth, this.root.clientHeight)
-      const ms = this.fade ? '180ms' : '0ms'
-      next.style.transition = old.style.transition = `opacity ${ms} linear`
-      next.style.opacity = '1'
-      old.style.opacity = '0'
+      // Small preview monitors always cut, however the theme is set, so a busy operator screen
+      // full of them never has several things animating across it at once.
+      const kind = this.fade ? t.transition.kind : 'cut'
+      const ms = kind === 'cut' ? 0 : t.transition.ms
+      if (kind === 'slide') {
+        next.style.transition = old.style.transition = 'none'
+        next.style.transform = 'translateX(100%)'
+        old.style.transform = 'translateX(0)'
+        next.style.opacity = old.style.opacity = '1'
+        next.offsetHeight // force layout, so the transition below animates from this starting point
+        next.style.transition = old.style.transition = `transform ${ms}ms ease`
+        next.style.transform = 'translateX(0)'
+        old.style.transform = 'translateX(-100%)'
+      } else {
+        next.style.transition = old.style.transition = `opacity ${ms}ms linear`
+        next.style.transform = old.style.transform = ''
+        next.style.opacity = '1'
+        old.style.opacity = '0'
+      }
       this.front = 1 - this.front
     }
 

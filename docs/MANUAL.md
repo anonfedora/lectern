@@ -24,7 +24,7 @@ Press **New service** to start one from a blank page, a template, or an earlier 
 
 ## Look — how scripture and songs appear
 
-26 built-in looks, or make your own: press **Choose a theme** to open the picker, or edit the current one directly — background (one colour, two, or a picture), lettering (two typefaces, both carrying the Hausa letters ɓ ɗ ƙ ƴ), text and reference colour, biggest size, left or centred, and where on the screen. Scripture and songs each remember their own look. Changing a built-in look makes your church's own copy; the original stays as it was.
+26 built-in looks, or make your own: press **Choose a theme** to open the picker, or edit the current one directly — background (one colour, two, or a picture), lettering (two typefaces, both carrying the Hausa letters ɓ ɗ ƙ ƴ), text and reference colour, biggest size, left or centred, where on the screen, and how it changes: a plain **Fade**, a **Slide** from the side, or an instant **Cut**, each with its own speed. Scripture and songs each remember their own look. Changing a built-in look makes your church's own copy; the original stays as it was.
 
 Add a church logo here too — shown in a corner of every slide, or only when you press **Logo** (`L`).
 
