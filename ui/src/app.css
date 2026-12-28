@@ -36,7 +36,7 @@ kbd { font: 13px "Fira Sans"; color: inherit; opacity: .75; }
 .meter span { display: block; height: 100%; background: var(--ready); transform: scaleX(0); transform-origin: left; transition: transform 120ms linear; }
 .proj.up { border-color: var(--live); }
 
-.desk { display: grid; grid-template-columns: 248px minmax(0, 1fr) clamp(330px, 27vw, 460px); min-height: 0; }
+.desk { display: grid; grid-template-columns: 248px minmax(0, 1fr) minmax(0, clamp(330px, 27vw, 460px)); min-height: 0; }
 .board { background: var(--board); border-right: 1px solid var(--line); padding: 14px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .board > p { color: var(--soft); }
 .boardtop { justify-content: space-between; text-align: left; background: none; border-color: transparent; padding: 4px 6px; margin: -4px -6px; } .boardtop b { font-size: 17px; display: block; } .boardtop .icon { color: var(--soft); }
@@ -83,9 +83,11 @@ li.islive > button:first-child { background: var(--live); color: #fff; } li.isli
 .slides button { grid-template-columns: 1fr; gap: 2px; white-space: pre-line; } .slides b { font-size: 13px; color: var(--soft); font-weight: 500; }
 
 .screens { background: var(--panel); border-left: 1px solid var(--line); padding: 14px; display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; }
-.out { display: grid; gap: 8px; }
-.out h2 { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 400; color: var(--soft); }
-.out h2 span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* min-width: 0 on .out and its h2 lets a very long picture title shrink and ellipsize instead of
+   forcing this whole card — and the .monitor preview inside it — wider than the column it's in. */
+.out { display: grid; gap: 8px; min-width: 0; }
+.out h2 { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 400; color: var(--soft); min-width: 0; }
+.out h2 span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .tally { color: var(--text); font-weight: 600; white-space: nowrap; }
 .live .tally { background: var(--live); padding: 2px 9px; border-radius: 4px; }
 .ready .tally { background: var(--ready); color: var(--ink); padding: 2px 9px; border-radius: 4px; }
