@@ -62,7 +62,6 @@ export function Scripture({ boot, settings, live, save, run, add, heard }: Ctx &
     {!words && <div className="place">
       <select aria-label="Book" value={cur?.book ?? ''} onChange={(e) => jump(Number(e.target.value), 1)}><option value="" disabled>Choose a book</option>{boot.books.map((b) => <option key={b.id} value={b.id}>{bookName(b.id)}</option>)}</select>
       {cur && <select aria-label="Chapter" value={cur.chapter} onChange={(e) => jump(cur.book, Number(e.target.value))}>{Array.from({ length: boot.books[cur.book - 1].chapters }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select>}
-      {src && <button onClick={() => run(call('queue_add', { reference: ref(chapter[src.index]) }))}><Icon name="plus" />Queue</button>}
       {src && <button className="addb" onClick={() => add({ kind: 'scripture', query: `${boot.books[cur.book - 1].name} ${cur.chapter}:${chapter[src.index]?.verse ?? 1}` })}><Icon name="plus" />Add to service</button>}
     </div>}
     {missing && <p className="empty">{found.label} isn’t in the {version} text. Check the number, or choose another translation.</p>}
@@ -70,20 +69,25 @@ export function Scripture({ boot, settings, live, save, run, add, heard }: Ctx &
       <ol className="verses hits">{found.hits.map((h) => <li key={h.label}><button onClick={() => { run(call('show_scripture', { version, reference: ref(h), live: false })); setText('') }}><b>{h.label}</b><span>{h.text}</span></button></li>)}</ol>)}
     {!words && !missing && (chapter.length ?
       <ol className="verses" ref={list}>{chapter.map((v, i) => <li key={v.verse} className={i === liveAt && live.screen === 'show' ? 'islive' : i === readyAt ? 'isready' : ''}>
-        <button onClick={() => run(call('show_scripture', { version: cur.version, reference: ref(v), live: false }))} onDoubleClick={() => run(call('show_scripture', { version: cur.version, reference: ref(v), live: true }))}><b>{v.verse}</b><span>{v.text}</span></button></li>)}</ol> :
+        <button onClick={() => run(call('show_scripture', { version: cur.version, reference: ref(v), live: false }))} onDoubleClick={() => run(call('show_scripture', { version: cur.version, reference: ref(v), live: true }))}><b>{v.verse}</b><span>{v.text}</span></button>
+        <button aria-label={`Queue verse ${v.verse}`} title="Add to queue" onClick={() => run(call('queue_add', { reference: ref(v) }))}><Icon name="plus" /></button>
+      </li>)}</ol> :
       <p className="empty">Type a reference such as “jn 3 16” and it’s ready. Press Enter to put it on screen.</p>)}
-    {live.recent.length > 0 && <section className="recent">
-      <h2>Recent</h2>
-      <ul>{live.recent.map((c, i) => <li key={i}><button onClick={() => run(call('show_scripture', { version, reference: c.reference, live: false }))}>{c.label}</button></li>)}</ul>
-    </section>}
-    <section className="queue">
-      <h2>Queue</h2>
-      {live.queue.length === 0 ? <p className="quiet">Line up verses to read next, in order — "Queue" next to a verse adds it.</p> :
-        <ul>{live.queue.map((c, i) => <li key={i}>
-          <button onClick={() => run(call('queue_use', { index: i }))}>{c.label}</button>
-          <button aria-label={`Remove ${c.label} from the queue`} onClick={() => call('queue_remove', { index: i })}><Icon name="close" /></button>
-        </li>)}</ul>}
-    </section>
+    <div className="recent-queue">
+      <section className="recent">
+        <h2>Recent</h2>
+        {live.recent.length === 0 ? <p className="quiet">References you look at will appear here.</p> :
+          <ul>{live.recent.map((c, i) => <li key={i}><button onClick={() => run(call('show_scripture', { version, reference: c.reference, live: false }))}>{c.label}</button></li>)}</ul>}
+      </section>
+      <section className="queue">
+        <h2>Queue</h2>
+        {live.queue.length === 0 ? <p className="quiet">The <Icon name="plus" /> next to a verse adds it here, to read in order.</p> :
+          <ul>{live.queue.map((c, i) => <li key={i}>
+            <button onClick={() => run(call('queue_use', { index: i }))}>{c.label}</button>
+            <button aria-label={`Remove ${c.label} from the queue`} onClick={() => call('queue_remove', { index: i })}><Icon name="close" /></button>
+          </li>)}</ul>}
+      </section>
+    </div>
   </>
 }
 

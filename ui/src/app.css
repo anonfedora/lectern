@@ -67,6 +67,10 @@ kbd { font: 13px "Fira Sans"; color: inherit; opacity: .75; }
 .opts select { width: auto; } .place select { width: auto; } .addb { margin-left: auto; }
 .empty { padding: 28px 4px; color: var(--soft); max-width: 46ch; font-size: 16px; }
 .verses { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -16px; padding: 4px 16px 16px; }
+.verses li { display: flex; gap: 4px; }
+.verses li > button:first-child { flex: 1; min-width: 0; }
+.verses li > button:last-child:not(:first-child) { display: flex; align-items: center; justify-content: center; flex: none; align-self: center; width: 34px; height: 34px; padding: 0; background: none; border-color: transparent; color: var(--soft); }
+.verses li > button:last-child:not(:first-child):hover { color: var(--text); background: var(--panel); }
 .verses button, .slides button { width: 100%; height: auto; min-height: 0; display: grid; grid-template-columns: 34px 1fr; gap: 8px; align-items: baseline; text-align: left; padding: 8px 10px; background: none; border: 0; border-radius: 5px; font-size: 16px; line-height: 1.45; }
 .verses b { text-align: right; font-weight: 600; color: var(--soft); font-variant-numeric: tabular-nums; }
 .hits button { grid-template-columns: 1fr; gap: 0; } .hits b { text-align: left; color: var(--ready); }
@@ -99,9 +103,11 @@ li.islive > button:first-child { background: var(--live); color: #fff; } li.isli
 .heard ul { overflow-y: auto; min-height: 0; } .heard li button { width: 100%; justify-content: space-between; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 6px 4px; font-size: 16px; text-align: left; }
 time { color: var(--soft); font-variant-numeric: tabular-nums; }
 .quiet { color: var(--soft); }
-.recent, .queue { flex: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+/* Recent, wide, on the left; Queue, a fixed-width rail, on the right - not stacked. */
+.recent-queue { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 16px; flex: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); min-height: 0; }
+.recent, .queue { min-width: 0; display: flex; flex-direction: column; min-height: 0; }
 .recent h2, .queue h2 { font-size: 14px; font-weight: 600; color: var(--soft); margin: 0 0 4px; }
-.recent ul, .queue ul { max-height: 170px; overflow-y: auto; }
+.recent ul, .queue ul { max-height: 320px; overflow-y: auto; }
 .recent li button { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 6px 4px; font-size: 15px; text-align: left; }
 .queue li { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--line); }
 .queue li button:first-child { flex: 1; min-width: 0; background: none; border: 0; padding: 6px 4px; font-size: 15px; text-align: left; }

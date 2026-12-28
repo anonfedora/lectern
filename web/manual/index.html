@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lectern Manual</title>
+<meta name="description" content="Everything the operator screen can do, tab by tab.">
+<link rel="icon" type="image/png" href="../img/favicon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lectern Manual">
+<meta property="og:description" content="Everything the operator screen can do, tab by tab.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600&family=Gentium+Book+Plus:wght@400;600&family=JetBrains+Mono:wght@500&display=swap');
+
+:root{
+  --bg:#121212; --surface:#1a1a1a; --raised:#242424; --border:#454545;
+  --text:#f5f5f5; --text-muted:#b8b8b8; --heading:#ffffff;
+  --accent:#f2c14e; --accent-ink:#141414;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f7f5f0; --surface:#ffffff; --raised:#efebe1;
+    --border:#ddd6c4; --text:#2a2118; --text-muted:#6e6456; --heading:#1a1510;
+    --accent:#8a2f1d; --accent-ink:#ffffff;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#f7f5f0; --surface:#ffffff; --raised:#efebe1;
+  --border:#ddd6c4; --text:#2a2118; --text-muted:#6e6456; --heading:#1a1510;
+  --accent:#8a2f1d; --accent-ink:#ffffff;
+}
+:root[data-theme="dark"]{
+  --bg:#121212; --surface:#1a1a1a; --raised:#242424; --border:#454545;
+  --text:#f5f5f5; --text-muted:#b8b8b8; --heading:#ffffff;
+  --accent:#f2c14e; --accent-ink:#141414;
+}
+
+*{box-sizing:border-box}
+html{color-scheme:light dark; scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:'Fira Sans',system-ui,-apple-system,sans-serif;
+  font-size:16px; line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3{font-family:'Gentium Book Plus',Georgia,serif; color:var(--heading); margin:0; font-weight:600}
+.mono{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+a{color:var(--accent)}
+code{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace; font-size:.92em; background:var(--raised); padding:.1em .4em; border-radius:4px}
+kbd{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace; font-size:.85em; background:var(--raised); border:1px solid var(--border); border-bottom-width:2px; padding:.05em .45em; border-radius:5px}
+
+.shell{display:grid; grid-template-columns:230px minmax(0,1fr); max-width:1120px; margin:0 auto; align-items:start}
+@media (max-width:860px){ .shell{grid-template-columns:1fr} }
+
+nav.sidebar{position:sticky; top:0; height:100vh; overflow-y:auto; padding:28px 18px; border-right:1px solid var(--border); display:flex; flex-direction:column; gap:22px}
+@media (max-width:860px){ nav.sidebar{position:static; height:auto; border-right:0; border-bottom:1px solid var(--border)} }
+nav.sidebar a.home{font-family:'Gentium Book Plus',Georgia,serif; font-weight:600; font-size:19px; color:var(--heading); text-decoration:none; margin-bottom:4px}
+nav.sidebar .group small{display:block; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); margin:0 0 8px 10px}
+nav.sidebar .group ul{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:1px}
+nav.sidebar .group a{display:block; padding:7px 10px; border-radius:7px; color:var(--text); text-decoration:none; font-size:14.5px}
+nav.sidebar .group a:hover{background:var(--raised)}
+.theme-toggle{display:flex; gap:4px; margin-top:auto; padding-top:16px; border-top:1px solid var(--border)}
+.theme-toggle button{flex:1; padding:7px 0; border:1px solid var(--border); background:var(--surface); color:var(--text-muted); border-radius:7px; font-size:12.5px; cursor:pointer; font-family:inherit}
+.theme-toggle button[aria-pressed="true"]{background:var(--raised); color:var(--heading); border-color:var(--accent)}
+
+main{padding:48px 32px 90px; min-width:0}
+.hero{margin-bottom:56px}
+.eyebrow{font-size:13px; color:var(--text-muted); letter-spacing:.04em; text-transform:uppercase}
+.hero h1{font-size:clamp(30px,5vw,40px); margin-top:8px}
+.hero p{color:var(--text-muted); font-size:17px; max-width:62ch; margin:14px 0 0}
+
+section{margin:0 0 64px; scroll-margin-top:24px}
+.sect-head{margin-bottom:20px}
+.sect-head .kicker{font-size:12.5px; letter-spacing:.05em; text-transform:uppercase; color:var(--accent); font-weight:600}
+.sect-head h2{font-size:26px; margin-top:4px}
+.sect-head p{color:var(--text-muted); margin:8px 0 0; max-width:62ch}
+
+.steps{margin:0; padding-left:22px; display:flex; flex-direction:column; gap:10px; max-width:62ch}
+.steps li::marker{color:var(--accent); font-weight:600}
+p{max-width:62ch}
+.plain{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; max-width:62ch}
+.plain li{padding-left:18px; position:relative}
+.plain li::before{content:""; position:absolute; left:0; top:9px; width:6px; height:6px; border-radius:50%; background:var(--accent)}
+
+figure{margin:24px 0 0; border-radius:12px; overflow:hidden; border:1px solid var(--border); background:var(--surface); max-width:720px}
+figure img{display:block; width:100%}
+figcaption{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace; font-size:11px; color:var(--text-muted); text-align:center; padding:9px; background:var(--surface)}
+.pair{display:grid; grid-template-columns:1fr 1fr; gap:16px; max-width:720px}
+.pair figure{margin-top:0}
+@media (max-width:620px){ .pair{grid-template-columns:1fr} }
+
+table.keys{width:100%; max-width:560px; border-collapse:collapse; font-size:14.5px; margin-top:8px}
+table.keys th{text-align:left; padding:10px 14px; background:var(--raised); color:var(--text-muted); font-weight:500; font-size:12px; letter-spacing:.03em; text-transform:uppercase; border:1px solid var(--border)}
+table.keys td{padding:9px 14px; border:1px solid var(--border)}
+
+table.langs{width:100%; max-width:640px; border-collapse:collapse; font-size:14.5px; margin-top:8px}
+table.langs th{text-align:left; padding:10px 14px; background:var(--raised); color:var(--text-muted); font-weight:500; font-size:12px; letter-spacing:.03em; text-transform:uppercase; border:1px solid var(--border)}
+table.langs td{padding:9px 14px; border:1px solid var(--border)}
+
+.card{border:1px solid var(--border); border-radius:12px; background:var(--surface); padding:18px 20px; max-width:62ch}
+.warn{border-left:3px solid var(--accent); padding:4px 0 4px 16px; max-width:62ch; color:var(--text-muted)}
+
+footer{max-width:1120px; margin:0 auto; padding:30px 32px 48px; font-size:13px; color:var(--text-muted); border-top:1px solid var(--border)}
+footer a{color:var(--text-muted)}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="sidebar">
+    <a class="home" href="../">&larr; Lectern</a>
+    <div class="group">
+      <small>Running a service</small>
+      <ul>
+        <li><a href="#service">Service</a></li>
+        <li><a href="#plan">Plan</a></li>
+        <li><a href="#look">Look</a></li>
+        <li><a href="#stream">Stream</a></li>
+      </ul>
+    </div>
+    <div class="group">
+      <small>Setting up</small>
+      <ul>
+        <li><a href="#setup">Setup</a></li>
+        <li><a href="#speech-model">Installing the speech model</a></li>
+        <li><a href="#keys">Keys</a></li>
+        <li><a href="#heard-wrong">If something isn't heard right</a></li>
+      </ul>
+    </div>
+    <div class="group">
+      <small>More</small>
+      <ul>
+        <li><a href="https://github.com/anonfedora/lectern/blob/main/docs/ARCHITECTURE.md">Architecture</a></li>
+        <li><a href="https://github.com/anonfedora/lectern/blob/main/docs/STREAMING.md">Streaming with OBS</a></li>
+        <li><a href="https://github.com/anonfedora/lectern/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+        <li><a href="https://github.com/anonfedora/lectern">Source on GitHub</a></li>
+      </ul>
+    </div>
+    <div class="theme-toggle" role="group" aria-label="Theme">
+      <button type="button" data-theme-btn="auto" aria-pressed="true">Auto</button>
+      <button type="button" data-theme-btn="light" aria-pressed="false">Light</button>
+      <button type="button" data-theme-btn="dark" aria-pressed="false">Dark</button>
+    </div>
+  </nav>
+
+  <main>
+    <div class="hero">
+      <div class="eyebrow mono">manual</div>
+      <h1>Everything the operator screen can do</h1>
+      <p>Tab by tab. For how it's built, see the <a href="https://github.com/anonfedora/lectern/blob/main/docs/ARCHITECTURE.md">architecture notes</a>. For a two-minute overview, see the <a href="../">landing page</a>.</p>
+    </div>
+
+    <section id="service">
+      <div class="sect-head">
+        <div class="kicker">Service</div>
+        <h2>Running it</h2>
+        <p>This is where you sit during the service. Four tabs on the left find things to show; the board on the far left is the running order; the right-hand rail is what the congregation sees now and what's ready next.</p>
+      </div>
+      <ul class="plain">
+        <li><b>Scripture</b>: type a reference ("jn 3:16", "1 cor 13") or words you remember, or just talk &mdash; Lectern listens for a spoken reference in English or Hausa. A quoted verse without a reference ("and ye shall be my witness") is found too, as long as most of the words are right; it always waits under <b>Ready</b>, never jumping straight to the screen. Every reference you've looked at shows up under <b>Recent</b>, to find again with one click. The <span class="mono">+</span> beside any verse adds it to the <b>Queue</b> &mdash; a running order to read next &mdash; and clicking a queued verse brings it to Ready and clears it from the queue.</li>
+        <li><b>Songs</b>: search your own library, or <b>Search free hymns online</b> for a small public-domain/openly-licensed catalogue you can import with one click, already credited. <b>New song</b> opens a blank one &mdash; paste in lyrics from anywhere you have the right to use them, name the author or copyright holder, and press <b>Tidy formatting</b> to straighten out however the chorus/verse headers were written.</li>
+        <li><b>Pictures</b>: search free-to-use photos, bring in your own, or show any web page on the projector &mdash; a shared Google Docs or Slides link works here too. <b>Import a slide show</b> brings in a PowerPoint, PDF or Keynote presentation: export it as one picture per slide first, then choose them all at once.</li>
+        <li><b>Words</b>: type a notice and press <b>Show</b>. It becomes a thin orange bar across the very top of the screen, over whatever is already there &mdash; the verse, song or picture underneath is never touched, reloaded or resized. <b>Update</b> changes the wording while it's showing; <b>Hide</b> restores the screen exactly as it was. "Hide after (seconds)" clears it on its own. Underneath, <b>Countdown</b> sets a minutes-and-label timer that counts down in a corner of the screen the same way &mdash; in the last 20 seconds a large, translucent number also appears in the middle.</li>
+      </ul>
+      <figure>
+        <img src="img/service-verse.png" alt="The operator window with a verse ready and live, side by side">
+        <figcaption>a verse ready and live, side by side</figcaption>
+      </figure>
+      <p style="margin-top:18px">Click an item to get it ready; double-click, press Enter, or "Show on screen" to put it up. <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> or the arrows move through the current set of slides. <kbd>B</kbd>, <kbd>C</kbd>, <kbd>L</kbd> black the screen, hide just the words, or show the logo &mdash; press the same one again to undo.</p>
+    </section>
+
+    <section id="plan">
+      <div class="sect-head">
+        <div class="kicker">Plan</div>
+        <h2>Preparing a service</h2>
+        <p>Press <b>New service</b> to start one from a blank page, a template, or an earlier service. Add hymns, readings, prayers and headings; say who leads each one and how long it runs, and Lectern adds up the times.</p>
+      </div>
+      <p>"Save as a file to share" makes a <code>.lectern</code> file for another computer running Lectern. "Make a template from this" turns a service into a reusable starting point. "Print or PDF" opens a clean page for the pastor or choir.</p>
+      <figure>
+        <img src="img/plan.png" alt="Planning a Sunday service: opening, worship and the Word, with times and who leads each part">
+        <figcaption>plan a service, from a template or a blank page</figcaption>
+      </figure>
+    </section>
+
+    <section id="look">
+      <div class="sect-head">
+        <div class="kicker">Look</div>
+        <h2>How scripture and songs appear</h2>
+        <p>26 built-in looks, or make your own: background (one colour, two, or a picture), lettering (two typefaces, both carrying the Hausa letters &#593; &#599; &#409; &#436;), text and reference colour, biggest size, left or centred, where on the screen, and how it changes &mdash; a plain <b>Fade</b>, a <b>Slide</b> from the side, or an instant <b>Cut</b>, each with its own speed.</p>
+      </div>
+      <p>Scripture and songs each remember their own look. Changing a built-in look makes your church's own copy; the original stays as it was. Add a church logo too &mdash; shown in a corner of every slide, or only when you press <kbd>L</kbd>.</p>
+      <figure>
+        <img src="img/look-themes.png" alt="Choosing a look for scripture: background, lettering, size, and the church logo in a corner">
+        <figcaption>make it match your church</figcaption>
+      </figure>
+      <figure>
+        <img src="img/english-hausa.png" alt="A verse shown in English and Hausa together, side by side on the projector">
+        <figcaption>two languages, one screen</figcaption>
+      </figure>
+    </section>
+
+    <section id="stream">
+      <div class="sect-head">
+        <div class="kicker">Stream</div>
+        <h2>Sending words to OBS</h2>
+        <p>Turns on a transparent overlay page carrying whatever's live, positioned at the bottom, top, or full-screen the same as the projector &mdash; with a dark panel or a shadow behind the words, for both Bible verses and songs.</p>
+      </div>
+      <p>"Connect to OBS" lets Lectern switch scenes by itself when the kind of thing on screen changes, or you can jump to any scene by hand. Full setup steps are in <a href="https://github.com/anonfedora/lectern/blob/main/docs/STREAMING.md">STREAMING.md</a>.</p>
+      <figure>
+        <img src="img/stream-obs.png" alt="Streaming setup: an overlay in OBS and scene switching over obs-websocket">
+        <figcaption>an overlay in OBS, and scene control</figcaption>
+      </figure>
+    </section>
+
+    <section id="setup">
+      <div class="sect-head">
+        <div class="kicker">Setup</div>
+        <h2>Screens, Bibles, and the interface</h2>
+      </div>
+      <ul class="plain">
+        <li><b>Screens</b>: choose which connected display is the projector, and which (if any) is the stage monitor &mdash; large words, the next slide, and a clock, for the preacher and musicians, never the congregation.</li>
+        <li><b>Listening</b>: see <a href="#speech-model">Installing the speech model</a> below.</li>
+        <li><b>Bibles</b>: the versions on this computer, and importing more &mdash; check you're allowed to project a translation before adding it.</li>
+        <li><b>Interface</b>: text size for the operator window itself, and the song-credit switch &mdash; turn it on and an uncredited song simply won't reach the screen until it's filled in.</li>
+      </ul>
+      <p class="warn">Nothing heard is ever sent anywhere &mdash; sound is understood entirely on this computer.</p>
+      <figure>
+        <img src="img/setup.png" alt="Setup screen: language, Bible texts, speech model and inputs">
+        <figcaption>setup: Bibles, speech, inputs</figcaption>
+      </figure>
+    </section>
+
+    <section id="speech-model">
+      <div class="sect-head">
+        <div class="kicker">Setup &rsaquo; Listening</div>
+        <h2>Installing the speech model</h2>
+        <p>Voice needs a speech model, and it isn't bundled into the installer &mdash; it's too big, and English and Hausa are different downloads. The first time, <b>Setup &rarr; Listening</b> walks you through it.</p>
+      </div>
+      <ol class="steps">
+        <li>Choose <b>Language spoken</b>: English alone answers soonest; "Hausa and English" uses a different, bigger model that understands both, slower to answer but needed for Hausa. If that language's model isn't on this computer yet, a prompt appears right there, naming the download size.
+          <figure><img src="img/speech-model-prompt.png" alt='Setup showing "The Hausa speech model isn&#39;t installed yet" with a Download it (365 MB) button'><figcaption>the model isn't installed yet</figcaption></figure>
+        </li>
+        <li>Press <b>Download it</b>. A progress bar fills in place &mdash; no separate window, nothing to watch in a terminal.
+          <figure><img src="img/speech-model-downloading.png" alt="The same spot now reading Downloading the Hausa and English model (365 MB)&hellip; with a progress bar partway across"><figcaption>downloading, with a progress bar</figcaption></figure>
+        </li>
+        <li>When it finishes, the prompt is simply gone and <b>Test it</b> is ready immediately &mdash; no restart. If the download drops partway, the prompt reappears and pressing it again starts over.</li>
+      </ol>
+      <p>Choose which input hears you under <b>Listen to</b> &mdash; a cable from the mixer always beats a room microphone, built-in laptop mics worst of all. "Put heard verses straight on screen" sends confident matches live by themselves; unsure ones always wait for you under Ready.</p>
+    </section>
+
+    <section id="keys">
+      <div class="sect-head">
+        <div class="kicker">Reference</div>
+        <h2>Keys</h2>
+      </div>
+      <table class="keys">
+        <tr><th>Key</th><th>Does</th></tr>
+        <tr><td><kbd>/</kbd> or <kbd>&#8984;K</kbd>/<kbd>Ctrl K</kbd></td><td>Find a verse</td></tr>
+        <tr><td><kbd>Enter</kbd> in the search box</td><td>Put it on screen</td></tr>
+        <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>Previous or next slide</td></tr>
+        <tr><td><kbd>B</kbd> <kbd>C</kbd> <kbd>L</kbd></td><td>Black, clear words, logo. Press again to undo</td></tr>
+        <tr><td><kbd>F11</kbd></td><td>Fullscreen the operator window</td></tr>
+        <tr><td><kbd>&#8984;+</kbd> <kbd>&#8984;&minus;</kbd> (<kbd>Ctrl</kbd> on Windows/Linux)</td><td>Make the operator window's own text bigger or smaller</td></tr>
+        <tr><td>Click / double-click</td><td>Get ready / show</td></tr>
+      </table>
+      <h3 style="margin-top:36px; font-size:18px">Say it or type it</h3>
+      <table class="langs">
+        <tr><th>English</th><th>Hausa</th></tr>
+        <tr><td>Open Matthew chapter 1 verse 1</td><td>Bu&#273;e Matta sura 1 aya 1</td></tr>
+        <tr><td>John three sixteen</td><td>Yohanna sura ta uku aya ta goma sha shida</td></tr>
+        <tr><td>First Corinthians thirteen four</td><td>Korintiyawa ta farko sura goma sha uku aya hu&#273;u</td></tr>
+        <tr><td>Next verse / previous verse</td><td>Aya ta gaba / aya ta baya</td></tr>
+        <tr><td>Read in Hausa / read in King James</td><td>Karanta da Hausa / karanta a Turanci</td></tr>
+      </table>
+      <p>Hooks are optional: "bude" works like "bu&#273;e". Next, previous and translation are voice only. Quoting a verse from memory works too, even if a word or two isn't quite right &mdash; "and ye shall be my witness" still finds Acts 1:8. A quoted verse always waits under Ready; it never goes straight to the screen by itself.</p>
+    </section>
+
+    <section id="heard-wrong">
+      <div class="sect-head">
+        <div class="kicker">Troubleshooting</div>
+        <h2>If something isn't heard right</h2>
+        <p>Lectern's speech recognition hasn't been tuned on real Nigerian-accented recordings yet &mdash; it's an honest, known limit, not a hidden one. Two different things can go wrong, and telling them apart matters:</p>
+      </div>
+      <ol class="steps">
+        <li><b>It mishears the words themselves</b> &mdash; a book name or number comes out as something else entirely ("Romans" heard as "rumours"). Tell whoever maintains your copy of Lectern the exact phrase and what it should have been; this is usually a small, safe fix.</li>
+        <li><b>It hears you right, but doesn't act</b> &mdash; the phrasing just isn't one Lectern recognises yet (an ordinal like "chapter fourth" instead of "chapter four", say). Same fix, different kind.</li>
+      </ol>
+      <p>Either way, the scrolling text at the top of the operator bar is the actual live transcript &mdash; watch it while you talk to see exactly what's being heard.</p>
+      <p>If recognition seems poor across the board, check <b>Setup &rarr; Listening &rarr; Listen to</b> first &mdash; input quality affects accuracy more than anything else. With <b>Language spoken: Hausa and English</b>, the model understands 1,600 languages at once with no way to tell it which one you mean &mdash; unclear audio can make it guess an entirely different one. Lectern only ever accepts Latin-script answers (English or Hausa's &#593; &#599; &#409; &#436;); anything else is treated as nothing heard, rather than shown on screen.</p>
+    </section>
+
+  </main>
+</div>
+<footer>Lectern &middot; built for churches that would rather look up than down at a laptop &middot; <a href="https://github.com/anonfedora/lectern">GitHub</a></footer>
+<script>
+(function(){
+  var KEY = 'lectern-manual-theme';
+  var root = document.documentElement;
+  var saved = localStorage.getItem(KEY) || 'auto';
+  function apply(mode){
+    if (mode === 'auto') root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', mode);
+    document.querySelectorAll('[data-theme-btn]').forEach(function(b){
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-theme-btn') === mode));
+    });
+  }
+  apply(saved);
+  document.querySelectorAll('[data-theme-btn]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var mode = b.getAttribute('data-theme-btn');
+      localStorage.setItem(KEY, mode);
+      apply(mode);
+    });
+  });
+})();
+</script>
+</body>
+</html>
