@@ -144,6 +144,11 @@ dialog.modal header button { background: none; border-color: transparent; paddin
 .warn .progress { height: 6px; border-radius: 3px; background: rgba(20, 20, 20, .25); overflow: hidden; margin-top: 10px; }
 .warn .progress span { display: block; height: 100%; background: var(--ink); transition: width 200ms linear; }
 .web { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.channels { flex: 1; min-height: 0; overflow-y: auto; margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.channels button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; border-radius: 5px; padding: 6px 8px; font-size: 15px; }
+.channels button:hover { background: var(--panel); }
+.channels img { width: 32px; height: 32px; object-fit: contain; border-radius: 4px; background: #fff; flex: none; }
+.channels small { display: block; color: var(--soft); font-size: 12px; }
 .pics { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; padding-bottom: 16px; align-content: start; } .pics img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; display: block; } .pics p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 6px 0; } .pics .row button:first-child { flex: 1; }
 .note { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); } .note p { background: var(--text); color: var(--ink); padding: 11px 18px; border-radius: 6px; max-width: 60ch; } .note .bad { background: #ffd9cf; }
 .onair { background: var(--live); color: #fff; padding: 4px 12px; border-radius: 4px; font-weight: 600; }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { open as pick } from '@tauri-apps/plugin-dialog'
-import { call, type Found, type Picture, type Reference, type Song, type Verse } from './api'
+import { call, type Channel, type Found, type Opened, type Picture, type Reference, type Song, type Verse } from './api'
 import type { Ctx, Heard } from './App'
 import { Field, Icon, Modal } from './bits'
 
@@ -154,11 +154,27 @@ export function Songs({ run, add, say, live }: Ctx) {
   </>
 }
 
-export function Pictures({ run, add, say }: Ctx) {
+const MOST_SHOWN = 300
+
+export function Pictures({ run, add, say, outputs }: Ctx) {
   const [text, setText] = useState('')
   const [hits, setHits] = useState<Picture[]>()
   const [busy, setBusy] = useState('')
   const [page, setPage] = useState('')
+  const [chAddress, setChAddress] = useState('')
+  const [chBusy, setChBusy] = useState(false)
+  const [channels, setChannels] = useState<Channel[]>()
+  const [filter, setFilter] = useState('')
+  const openChannel = async () => {
+    if (!chAddress.trim()) return
+    setChBusy(true)
+    const r = await run(call<Opened>('channel_open', { address: chAddress }))
+    setChBusy(false)
+    if (!r) return
+    if (r.kind === 'channels') { setChannels(r.channels); setFilter('') } else { setChannels(undefined); say('Playing on the projector') }
+  }
+  const playChannel = (c: Channel) => run(call('channel_play', { address: c.url })).then(() => say(`Playing ${c.name}`))
+  const shown = channels?.filter((c) => !filter.trim() || c.name.toLowerCase().includes(filter.toLowerCase()) || (c.group ?? '').toLowerCase().includes(filter.toLowerCase())).slice(0, MOST_SHOWN)
   const own = async () => {
     const f = await pick({ title: 'Choose a picture', filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'] }] })
     if (typeof f !== 'string') return
@@ -200,6 +216,22 @@ export function Pictures({ run, add, say }: Ctx) {
       <Field label="Show a web page"><input placeholder="biblica.com" value={page} onChange={(e) => setPage(e.target.value)} /></Field><button disabled={!page.trim()}>Show page on screen</button></form>
     {hits && (hits.length === 0 ? <p className="empty">No pictures found. Try simpler words.</p> :
       <ul className="pics">{hits.map((p) => <li key={p.url}><img src={p.thumbnail ?? p.url} alt={p.title ?? ''} loading="lazy" /><p>{p.title}</p><div className="row"><button disabled={!!busy} onClick={() => use(p, false)}>{busy === p.url ? 'Getting it' : 'Get ready'}</button><button aria-label={`Add ${p.title} to service`} disabled={!!busy} onClick={() => use(p, true)}><Icon name="plus" /></button></div></li>)}</ul>)}
+
+    <form className="web" onSubmit={(e) => { e.preventDefault(); openChannel() }}>
+      <Field label="Open a network stream" hint="A direct video or HLS address plays right away. A channel list (M3U) opens below to choose from.">
+        <input placeholder="https://…m3u8, or a channel list" value={chAddress} onChange={(e) => setChAddress(e.target.value)} /></Field>
+      <button disabled={chBusy || !chAddress.trim()}>{chBusy ? 'Opening' : 'Open'}</button>
+    </form>
+    {outputs.channel && <div className="row"><p className="quiet grow">Playing on the projector.</p><button onClick={() => call('channel_hide')}>Stop</button></div>}
+    {channels && <>
+      <div className="search"><Icon name="search" /><input aria-label="Filter channels" placeholder={`Filter ${channels.length} channels`} value={filter} onChange={(e) => setFilter(e.target.value)} /></div>
+      {shown && shown.length === 0 ? <p className="empty">No channel matches that.</p> :
+        <ul className="channels">{shown?.map((c, i) => <li key={i}><button onClick={() => playChannel(c)}>
+          {c.logo && <img src={c.logo} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />}
+          <span>{c.name}{c.group && <small>{c.group}</small>}</span>
+        </button></li>)}</ul>}
+      {channels.length > MOST_SHOWN && <p className="quiet">Showing the first {MOST_SHOWN} of {channels.length} - type to narrow it down.</p>}
+    </>}
   </>
 }
 

@@ -14,7 +14,7 @@ pub struct Outputs { pulse: AtomicU64, awake: Mutex<Option<keepawake::KeepAwake>
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Display { name: String, width: u32, height: u32, main: bool }
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Status { displays: Vec<Display>, projector: bool, stage: bool, web: bool }
+pub struct Status { displays: Vec<Display>, projector: bool, stage: bool, web: bool, channel: bool }
 
 fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
 
@@ -27,11 +27,11 @@ pub fn status(app: &AppHandle) -> Status {
     let displays = app.available_monitors().unwrap_or_default().iter().enumerate()
         .map(|(i, m)| Display { name: name(m, i), width: m.size().width, height: m.size().height, main: Some(*m.position()) == main }).collect();
     let up = |l: &str| app.get_webview_window(l).is_some();
-    Status { displays, projector: up("projector"), stage: up("stage"), web: up("web") }
+    Status { displays, projector: up("projector"), stage: up("stage"), web: up("web"), channel: up("channel") }
 }
 
 /// The named screen, or failing that any screen the operator isn't using.
-fn pick(app: &AppHandle, wanted: Option<&str>) -> Option<Monitor> {
+pub(crate) fn pick(app: &AppHandle, wanted: Option<&str>) -> Option<Monitor> {
     let all = app.available_monitors().ok()?;
     if let Some(m) = all.iter().enumerate().find(|(i, m)| Some(name(m, *i).as_str()) == wanted) { return Some(m.1.clone()); }
     let here = main_monitor(app).map(|m| *m.position());
@@ -122,7 +122,7 @@ pub async fn output_open(app: AppHandle, s: State<'_, Arc<App>>, kind: String, d
 }
 #[tauri::command]
 pub async fn output_close(app: AppHandle, s: State<'_, Arc<App>>, kind: String) -> Out<()> {
-    if kind == "projector" { *lock(&s.outputs.awake) = None; hide_web(&app); }
+    if kind == "projector" { *lock(&s.outputs.awake) = None; hide_web(&app); crate::channels::hide(&app, &s); }
     if let Some(w) = app.get_webview_window(&kind) { w.destroy()?; }
     let _ = app.emit_to("operator", "outputs", status(&app));
     Ok(())

@@ -1,5 +1,6 @@
 pub mod bible;
 pub mod books;
+pub mod channels;
 pub mod ear;
 pub mod formats;
 pub mod hausa;

@@ -168,6 +168,7 @@ export function App() {
               <button aria-label="Next slide" onClick={() => call('step', { by: 1 })}><Icon name="right" /></button>
             </div>
             {outputs.web && <button className="wide" onClick={() => call('web_hide')}>Close web page</button>}
+            {outputs.channel && <button className="wide" onClick={() => call('channel_hide')}>Stop channel</button>}
           </section>
           <section className="out ready">
             <h2><span className="tally">Ready</span><span>{live.preview?.title}</span></h2>

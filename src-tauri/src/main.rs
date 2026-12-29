@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod channels;
 mod commands;
 mod listener;
 mod outputs;
@@ -25,6 +26,7 @@ pub struct App {
     pub stream: stream::Stream,
     pub listener: listener::Listener,
     pub outputs: outputs::Outputs,
+    pub channels: channels::Channels,
     saver: std::sync::mpsc::Sender<()>,
 }
 
@@ -80,6 +82,7 @@ fn main() {
                 stream: stream::Stream::load(&dir),
                 listener: Default::default(),
                 outputs: Default::default(),
+                channels: Default::default(),
                 saver: tx,
                 dir,
             });
@@ -112,6 +115,7 @@ fn main() {
             commands::timer_start, commands::timer_hide, commands::queue_add, commands::queue_remove, commands::queue_use,
             pictures::pictures_search, pictures::picture_get, songs_online::hymns_search_online,
             outputs::frame, outputs::pulse, outputs::outputs, outputs::output_open, outputs::output_close, outputs::web_show, outputs::web_hide,
+            channels::channel_open, channels::channel_play, channels::channel_current, channels::channel_hide,
             listener::listen_start, listener::listen_stop, listener::inputs, speech_model::model_download, speech_model::model_status,
         ])
         .run(tauri::generate_context!())
