@@ -317,10 +317,14 @@ fn reference_at(t: &[Tok], i: usize, typing: bool) -> Option<Found> {
     let mut verse = None;
     let mut k = j;
     while matches!(t.get(k), Some(Tok::Colon)) || matches!(word(t, k), Some("and" | "from" | "da")) && is_verse(word(t, k + 1)) { k += 1; }
-    // "verse" is sometimes heard as "first": "chapter three first sixteen"
-    let said_verse = is_verse(word(t, k)) || !typing && matches!(word(t, k), Some("first" | "worse" | "verses" | "versus" | "vers")) && number(t, k + 1).is_some();
+    // "verse" is sometimes heard as "first", or as an everyday word it merely sounds like -
+    // "for", "forsis", even the two words "was his" - so it's only trusted this way with a
+    // number right after, same as the book-name look-alikes above.
     let plural = matches!(word(t, k), Some("verses" | "ayoyi"));
-    if said_verse { k += 1; }
+    let said_verse = is_verse(word(t, k)) || !typing && matches!(word(t, k), Some("first" | "worse" | "verses" | "versus" | "vers" | "for" | "fore" | "forsis")) && number(t, k + 1).is_some();
+    let said_verse_2 = !typing && !said_verse && matches!(word(t, k), Some("was")) && matches!(word(t, k + 1), Some("his")) && number(t, k + 2).is_some();
+    if said_verse { k += 1; } else if said_verse_2 { k += 2; }
+    let said_verse = said_verse || said_verse_2;
     if let Some((v, n)) = if said_verse || !typing && number(t, k).is_some() { heard_number(t, k) } else { number(t, k) } { verse = Some(v); j = n; }
     // Jude 9 means verse 9
     if one_chapter && verse.is_none() && chapter > 1 { verse = Some(chapter); chapter = 1; }
@@ -440,6 +444,9 @@ mod tests {
             ("matthew five verses three and four", "Matthew 5:3-4"),
             ("first corinthians thirteen verse for that love is patient", "1 Corinthians 13:4"),
             ("psalms chapter twenty three first one", "Psalm 23:1"),
+            ("genesis one was his one", "Genesis 1:1"), ("some twenty three for one", "Psalm 23:1"), ("matthew one forsis one", "Matthew 1:1"),
+            // No number follows "for"/"was his" here, so no verse is guessed - just the chapter.
+            ("matthew one forsis the point was clear", "Matthew 1"), ("genesis one was his plan from the start", "Genesis 1"), ("mark one for the record was clear", "Mark 1"),
             ("romans a twenty eight", "Romans 8:28"), ("revelation to verse five", "Revelation 2:5"),
             ("we read from philippians for thirteen", "Philippians 4:13"),
             ("philippians fourth four", "Philippians 4:4"),
@@ -472,7 +479,8 @@ mod tests {
     #[test]
     fn ordinary_talk_is_ignored() {
         for s in ["john was a man sent from god", "mark my words", "the acts of kindness", "he lost his job last year",
-            "there are numbers of people here", "i saw james and ruth yesterday", "three men came to the first service", "john for the first time", "john for three years", "ruth to three men", "give it to the hebrews for a season", "he wrote it as a chapter in his book", "yohanna ya zo da mutum uku", "allah daya ne", "mutane biyu suka zo wurin luka", "we walked to acts of worship", "it was his fourth attempt that day", "there were rumours going around the church", "she was reading a romance novel"] {
+            "there are numbers of people here", "i saw james and ruth yesterday", "three men came to the first service", "john for the first time", "john for three years", "ruth to three men", "give it to the hebrews for a season", "he wrote it as a chapter in his book", "yohanna ya zo da mutum uku", "allah daya ne", "mutane biyu suka zo wurin luka", "we walked to acts of worship", "it was his fourth attempt that day", "there were rumours going around the church", "she was reading a romance novel",
+            "matthew forsis the point was clear", "genesis was his plan from the start", "mark for the record was a disciple"] {
             assert!(spoken(s).is_empty(), "{s} gave {:?}", spoken(s));
         }
     }

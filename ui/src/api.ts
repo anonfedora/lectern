@@ -16,7 +16,7 @@ export type Transition = { kind: 'cut' | 'fade' | 'slide'; ms: number }
 export type Theme = { id: string; name: string; background: Background; font: string; text: string; accent: string; align: string; position: string; maxSize: number; shadow: boolean; transition: Transition; builtIn: boolean }
 export type Logo = { path: string | null; watermark: boolean; corner: string; size: number; opacity: number }
 export type Frame = { revision: number; screen: Screen; kind: Kind; slide: Slide | null; next: Slide | null; title: string; position: number; total: number; theme: Theme; logo: Logo; notice: string | null; timer: Timer | null }
-export type Settings = { version: string; secondVersion: string | null; bilingual: boolean; theme: string; songTheme: string; customThemes: Theme[]; logo: Logo; autoLive: boolean; projector: string | null; stage: string | null; microphone: string | null; hausaSpeech: boolean; setupDone: boolean; uiZoom: number; requireSongCredit: boolean }
+export type Settings = { version: string; secondVersion: string | null; bilingual: boolean; theme: string; songTheme: string; customThemes: Theme[]; logo: Logo; autoLive: boolean; projector: string | null; stage: string | null; microphone: string | null; hausaSpeech: boolean; setupDone: boolean; uiZoom: number; requireSongCredit: boolean; channelHistory: string[]; favoriteChannels: Channel[]; paneWidths: Record<string, number> }
 export type Song = { id: number; title: string; number: string | null; book: string | null; language: string; author: string | null; copyright: string | null; lyrics: string }
 export type Item = { id: number; label?: string | null; leader?: string | null; minutes?: number | null; note?: string | null } & (
   | { kind: 'scripture'; query: string } | { kind: 'song'; song: number; title: string; number: string | null } | { kind: 'image'; title: string; path: string; credit: string | null }
@@ -31,6 +31,7 @@ export type Display = { name: string; width: number; height: number; main: boole
 export type Outputs = { displays: Display[]; projector: boolean; stage: boolean; web: boolean; channel: boolean }
 export type Channel = { name: string; url: string; logo: string | null; group: string | null }
 export type Opened = { kind: 'channels'; channels: Channel[] } | { kind: 'playing' }
+export type Source = { kind: 'url'; address: string } | { kind: 'camera'; device: string }
 export type Boot = { versions: Version[]; books: Book[]; settings: Settings; themes: Theme[]; service: Service; live: Live; outputs: Outputs; speechReady: boolean; hausaReady: boolean }
 export type Found = { kind: 'reference'; reference: Reference; label: string; verses: Verse[]; missing: boolean } | { kind: 'words'; hits: (Verse & { label: string })[] }
 export type Picture = { url: string; thumbnail: string | null; title: string | null; creator: string | null; license: string | null; license_version: string | null }

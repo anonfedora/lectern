@@ -93,43 +93,116 @@ export function Scripture({ boot, settings, live, save, run, add, heard }: Ctx &
 
 const blank: Song = { id: 0, title: '', number: null, book: null, language: 'English', author: null, copyright: null, lyrics: '' }
 
+const LANGUAGES = ['English', 'Hausa', 'Yoruba', 'Igbo', 'Other']
+
 export function Songs({ run, add, say, live }: Ctx) {
   const [text, setText] = useState('')
+  const [lang, setLang] = useState('')
   const [songs, setSongs] = useState<Song[]>()
+  const [counts, setCounts] = useState<[string, number][]>()
   const [edit, setEdit] = useState<Song>()
   const [online, setOnline] = useState(false)
   const [onlineText, setOnlineText] = useState('')
   const [onlineResults, setOnlineResults] = useState<Song[]>()
   const [onlineBusy, setOnlineBusy] = useState(false)
-  const load = () => run(call<Song[]>('songs_search', { text })).then((s) => s && setSongs(s))
-  useEffect(() => { const t = setTimeout(load, 60); return () => clearTimeout(t) }, [text])
+  const [retidying, setRetidying] = useState(false)
+  const load = () => run(call<Song[]>('songs_search', { text, language: lang })).then((s) => s && setSongs(s))
+  const loadCounts = () => run(call<[string, number][]>('songs_counts')).then((c) => c && setCounts(c))
+  useEffect(() => { const t = setTimeout(load, 60); return () => clearTimeout(t) }, [text, lang])
+  useEffect(() => { loadCounts() }, [])
+  const total = counts?.reduce((a, [, n]) => a + n, 0) ?? 0
+  const countOf = (l: string) => counts?.find(([x]) => x === l)?.[1] ?? 0
   const searchOnline = async () => { setOnlineBusy(true); const r = await run(call<Song[]>('hymns_search_online', { text: onlineText })); setOnlineBusy(false); if (r) setOnlineResults(r) }
   useEffect(() => { if (online && onlineResults === undefined) searchOnline() }, [online])
-  const importOnline = async (song: Song) => { const id = await run(call<number>('song_save', { song })); if (id) { say(`“${song.title}” added to your songs`); load() } }
+  const importOnline = async (song: Song) => { const id = await run(call<number>('song_save', { song })); if (id) { say(`“${song.title}” added to your songs`); load(); loadCounts() } }
   const bring = async (language: string) => {
     const files = await pick({ multiple: true, title: 'Choose song files' })
     if (!files?.length) return
-    const r = await run(call<[number, string[]]>('songs_import', { files, language }))
-    if (r) { say(`${r[0]} ${r[0] === 1 ? 'song' : 'songs'} added${r[1].length ? `. Couldn’t read ${r[1].length}: ${r[1].slice(0, 3).join(', ')}` : ''}`); load() }
+    const r = await run(call<[number, number, string[]]>('songs_import', { files, language }))
+    if (!r) return
+    const [added, dup, bad] = r
+    const parts = [`${added} ${added === 1 ? 'song' : 'songs'} added`]
+    if (dup) parts.push(`${dup} already had it, skipped`)
+    if (bad.length) parts.push(`couldn’t read ${bad.length}: ${bad.slice(0, 3).join(', ')}`)
+    say(parts.join('. '))
+    load()
+    loadCounts()
+  }
+  const retidyAll = async () => {
+    setRetidying(true)
+    const n = await run(call<number>('songs_retidy'))
+    setRetidying(false)
+    if (n !== undefined) { say(`${n} ${n === 1 ? 'song' : 'songs'} tidied`); load() }
+  }
+  const [sheetGenre, setSheetGenre] = useState('')
+  const [sheetBusy, setSheetBusy] = useState(false)
+  const bringSheet = async () => {
+    const files = await pick({ multiple: true, title: 'Choose a spreadsheet', filters: [{ name: 'Spreadsheets', extensions: ['csv', 'xlsx', 'xls'] }] })
+    if (!files?.length) return
+    setSheetBusy(true)
+    const r = await run(call<[number, number, number]>('songs_import_sheet', { files, genre: sheetGenre }))
+    setSheetBusy(false)
+    if (!r) return
+    const [added, dup, skipped] = r
+    const parts = [`${added} ${added === 1 ? 'song' : 'songs'} added`]
+    if (dup) parts.push(`${dup} already had it, skipped`)
+    if (skipped) parts.push(`${skipped} row${skipped === 1 ? '' : 's'} skipped (genre didn’t match, or no title/lyrics)`)
+    say(parts.join('. '))
+    load()
+    loadCounts()
+  }
+  const [matched, setMatched] = useState<Song[]>()
+  const [matching, setMatching] = useState(false)
+  const findToRemove = async () => {
+    const files = await pick({ multiple: true, title: 'Choose the file(s) you imported before' })
+    if (!files?.length) return
+    setMatching(true)
+    const r = await run(call<Song[]>('songs_match_files', { files, genre: sheetGenre }))
+    setMatching(false)
+    if (r) setMatched(r)
+  }
+  const confirmRemove = async () => {
+    if (!matched?.length) return
+    const n = await run(call<number>('songs_delete_many', { ids: matched.map((s) => s.id) }))
+    setMatched(undefined)
+    if (n !== undefined) { say(`${n} ${n === 1 ? 'song' : 'songs'} removed`); load(); loadCounts() }
   }
   const set = (p: Partial<Song>) => setEdit((e) => e && { ...e, ...p })
   if (edit) return (
-    <form className="form" onSubmit={async (e) => { e.preventDefault(); const id = await run(call<number>('song_save', { song: edit })); if (id) { say('Song saved'); setEdit(undefined); load() } }}>
+    <form className="form" onSubmit={async (e) => { e.preventDefault(); const id = await run(call<number>('song_save', { song: edit })); if (id) { say('Song saved'); setEdit(undefined); load(); loadCounts() } }}>
       <div className="cols"><Field label="Title"><input required value={edit.title} onChange={(e) => set({ title: e.target.value })} /></Field><Field label="Author"><input value={edit.author ?? ''} onChange={(e) => set({ author: e.target.value || null })} /></Field></div>
       <div className="cols three"><Field label="Hymn number"><input value={edit.number ?? ''} onChange={(e) => set({ number: e.target.value || null })} /></Field>
         <Field label="Hymn book"><input value={edit.book ?? ''} onChange={(e) => set({ book: e.target.value || null })} /></Field>
-        <Field label="Language"><select value={edit.language} onChange={(e) => set({ language: e.target.value })}>{['English', 'Hausa', 'Yoruba', 'Igbo', 'Other'].map((l) => <option key={l}>{l}</option>)}</select></Field></div>
+        <Field label="Language"><select value={edit.language} onChange={(e) => set({ language: e.target.value })}>{LANGUAGES.map((l) => <option key={l}>{l}</option>)}</select></Field></div>
       <Field label="Copyright" hint="Who owns the words, and whether you have permission to show them. Shown nowhere but here."><input value={edit.copyright ?? ''} onChange={(e) => set({ copyright: e.target.value || null })} /></Field>
       <Field label="Words" hint="Leave an empty line between slides. Write [Chorus] on its own line to name a part, however you write it — Tidy will straighten it out."><textarea rows={14} value={edit.lyrics} onChange={(e) => set({ lyrics: e.target.value })} /></Field>
       <div className="row"><button type="button" onClick={async () => { const t = await run(call<string>('song_tidy', { lyrics: edit.lyrics })); if (t !== undefined) set({ lyrics: t }) }}>Tidy formatting</button></div>
       <div className="row"><button className="show">Save song</button><button type="button" onClick={() => setEdit(undefined)}>Cancel</button>
-        {edit.id > 0 && <button type="button" className="del" onClick={async () => { await run(call('song_delete', { id: edit.id })); setEdit(undefined); say('Song deleted'); load() }}>Delete song</button>}</div>
+        {edit.id > 0 && <button type="button" className="del" onClick={async () => { await run(call('song_delete', { id: edit.id })); setEdit(undefined); say('Song deleted'); load(); loadCounts() }}>Delete song</button>}</div>
     </form>
   )
   const deck = live.preview?.kind === 'song' ? live.preview : null
   return <>
-    <div className="search"><Icon name="search" /><input aria-label="Find a song" placeholder="Hymn number, title or any line" value={text} onChange={(e) => setText(e.target.value)} /></div>
-    <div className="opts"><button onClick={() => setEdit(blank)}><Icon name="plus" />New song</button><button onClick={() => bring('English')}>Import English songs</button><button onClick={() => bring('Hausa')}>Import Hausa songs</button><button onClick={() => setOnline(true)}>Search free hymns online</button></div>
+    <div className="search"><Icon name="search" /><input aria-label="Find a song" placeholder="Hymn number, title or any line" value={text} onChange={(e) => setText(e.target.value)} />
+      <select aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value)}>
+        <option value="">All languages ({total})</option>
+        {LANGUAGES.map((l) => <option key={l} value={l}>{l} ({countOf(l)})</option>)}
+      </select></div>
+    <div className="opts"><button onClick={() => setEdit(blank)}><Icon name="plus" />New song</button><button onClick={() => bring('English')}>Import English songs</button><button onClick={() => bring('Hausa')}>Import Hausa songs</button><button onClick={() => setOnline(true)}>Search free hymns online</button><button disabled={retidying} onClick={retidyAll}>{retidying ? 'Tidying' : 'Tidy all songs'}</button></div>
+    <form className="web" onSubmit={(e) => { e.preventDefault(); bringSheet() }}>
+      <Field label="Import from a spreadsheet (CSV or XLSX)" hint="Matches Title, Artist, Lyrics, Language and Genre columns by name, in any order. Leave Genre blank to import every row.">
+        <input placeholder="Genre to keep, e.g. Gospel — optional" value={sheetGenre} onChange={(e) => setSheetGenre(e.target.value)} /></Field>
+      <button disabled={sheetBusy}>{sheetBusy ? 'Choosing a file' : 'Choose file'}</button>
+    </form>
+    <div className="row"><p className="quiet grow">Changed your mind about a file you brought in before (spreadsheet or song files)? Find what it added, to remove just that.</p>
+      <button disabled={matching} onClick={findToRemove}>{matching ? 'Looking' : 'Remove songs from a file'}</button></div>
+    <Modal open={!!matched} onClose={() => setMatched(undefined)} title="Remove these songs?">
+      {matched && (matched.length === 0 ? <p className="empty">None of that file's songs are in your library - nothing to remove.</p> : <>
+        <p className="quiet">These {matched.length} {matched.length === 1 ? 'song matches' : 'songs match'} something already in your library, and will be permanently removed:</p>
+        <ul className="songs">{matched.map((s) => <li key={s.id}><div className="about">{s.title}<small>{s.language}</small></div></li>)}</ul>
+        <div className="row"><button className="del" onClick={confirmRemove}>Remove {matched.length}</button><button type="button" onClick={() => setMatched(undefined)}>Cancel</button></div>
+      </>)}
+    </Modal>
     <Modal open={online} onClose={() => setOnline(false)} title="Search free hymns online">
       <p className="quiet">Public domain and openly licensed only, each one already credited. From the Open Hymnal Database.</p>
       <form className="search" onSubmit={(e) => { e.preventDefault(); searchOnline() }}>
@@ -140,8 +213,9 @@ export function Songs({ run, add, say, live }: Ctx) {
           <div className="about">{s.title}<small>{[s.author, s.copyright].filter(Boolean).join(' — ')}</small></div>
           <button aria-label={`Add ${s.title}`} onClick={() => importOnline(s)}><Icon name="plus" /></button></li>)}</ul>)}
     </Modal>
+    {songs && songs.length === 300 && (lang ? countOf(lang) : total) > 300 && <p className="quiet">Showing the first 300 of {lang ? countOf(lang) : total} - search to narrow it down.</p>}
     <div className="split">
-      {songs && (songs.length === 0 ? <p className="empty">{text ? 'No song matches. Try the first line.' : 'No songs yet. Import a folder of songs, or write one.'}</p> :
+      {songs && (songs.length === 0 ? <p className="empty">{text ? 'No song matches. Try the first line.' : lang ? `No ${lang} songs yet.` : 'No songs yet. Import a folder of songs, or write one.'}</p> :
         <ul className="songs">{songs.map((s) => <li key={s.id} className={deck?.source.song === s.id ? 'isready' : ''}>
           <button onClick={() => run(call('show_song', { id: s.id, live: false }))} onDoubleClick={() => run(call('show_song', { id: s.id, live: true }))}>{s.number && <b>{s.number}</b>}<span>{s.title}<small>{[s.language, s.book].filter(Boolean).join(', ')}</small></span></button>
           <button aria-label={`Edit ${s.title}`} onClick={() => setEdit(s)}><Icon name="edit" /></button>
@@ -156,7 +230,7 @@ export function Songs({ run, add, say, live }: Ctx) {
 
 const MOST_SHOWN = 300
 
-export function Pictures({ run, add, say, outputs }: Ctx) {
+export function Pictures({ run, add, say, outputs, settings }: Ctx) {
   const [text, setText] = useState('')
   const [hits, setHits] = useState<Picture[]>()
   const [busy, setBusy] = useState('')
@@ -165,16 +239,40 @@ export function Pictures({ run, add, say, outputs }: Ctx) {
   const [chBusy, setChBusy] = useState(false)
   const [channels, setChannels] = useState<Channel[]>()
   const [filter, setFilter] = useState('')
-  const openChannel = async () => {
-    if (!chAddress.trim()) return
+  const [cameras, setCameras] = useState<MediaDeviceInfo[]>()
+  const [camBusy, setCamBusy] = useState(false)
+  const openCameraPicker = async () => {
+    setCamBusy(true)
+    try {
+      const probe = await navigator.mediaDevices.getUserMedia({ video: true })
+      probe.getTracks().forEach((t) => t.stop())
+      setCameras((await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'))
+    } catch {
+      say('Camera access was blocked. Allow it for Lectern in System Settings → Privacy → Camera, then try again.', true)
+    }
+    setCamBusy(false)
+  }
+  const playCamera = (d: MediaDeviceInfo, i: number) => run(call('channel_play_camera', { device: d.deviceId })).then(() => say(`Showing ${d.label || `Camera ${i + 1}`}`))
+  const openChannel = async (address = chAddress) => {
+    if (!address.trim()) return
+    setChAddress(address)
     setChBusy(true)
-    const r = await run(call<Opened>('channel_open', { address: chAddress }))
+    const r = await run(call<Opened>('channel_open', { address }))
     setChBusy(false)
     if (!r) return
     if (r.kind === 'channels') { setChannels(r.channels); setFilter('') } else { setChannels(undefined); say('Playing on the projector') }
   }
   const playChannel = (c: Channel) => run(call('channel_play', { address: c.url })).then(() => say(`Playing ${c.name}`))
   const shown = channels?.filter((c) => !filter.trim() || c.name.toLowerCase().includes(filter.toLowerCase()) || (c.group ?? '').toLowerCase().includes(filter.toLowerCase())).slice(0, MOST_SHOWN)
+  const favored = (url: string) => settings.favoriteChannels.some((f) => f.url === url)
+  const toggleFavorite = (c: Channel) => run(call('channel_favorite', { channel: c }))
+  const channelRow = (c: Channel) => <li key={c.url}>
+    <button onClick={() => playChannel(c)}>
+      <span className="logo">{c.logo && <img src={c.logo} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />}</span>
+      <span className="name">{c.name}{c.group && <small>{c.group}</small>}</span>
+    </button>
+    <button aria-label={favored(c.url) ? `Remove ${c.name} from favorites` : `Favorite ${c.name}`} aria-pressed={favored(c.url)} onClick={() => toggleFavorite(c)}><Icon name="star" /></button>
+  </li>
   const own = async () => {
     const f = await pick({ title: 'Choose a picture', filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'] }] })
     if (typeof f !== 'string') return
@@ -222,14 +320,21 @@ export function Pictures({ run, add, say, outputs }: Ctx) {
         <input placeholder="https://…m3u8, or a channel list" value={chAddress} onChange={(e) => setChAddress(e.target.value)} /></Field>
       <button disabled={chBusy || !chAddress.trim()}>{chBusy ? 'Opening' : 'Open'}</button>
     </form>
+    {settings.channelHistory.length > 0 && <ul className="chips">
+      {settings.channelHistory.map((a) => <li key={a}><button disabled={chBusy} title={a} onClick={() => openChannel(a)}>{a}</button></li>)}
+    </ul>}
+    {settings.favoriteChannels.length > 0 && <div className="favorites">
+      <h2>Favorites</h2>
+      <ul className="favs">{settings.favoriteChannels.map(channelRow)}</ul>
+    </div>}
+    <div className="opts"><button disabled={camBusy} onClick={openCameraPicker}><Icon name="plus" />{camBusy ? 'Looking for cameras' : 'Show a camera'}</button></div>
+    {cameras && (cameras.length === 0 ? <p className="empty">No camera found. Check it's connected and try again.</p> :
+      <ul className="chips">{cameras.map((d, i) => <li key={d.deviceId || i}><button onClick={() => playCamera(d, i)}>{d.label || `Camera ${i + 1}`}</button></li>)}</ul>)}
     {outputs.channel && <div className="row"><p className="quiet grow">Playing on the projector.</p><button onClick={() => call('channel_hide')}>Stop</button></div>}
     {channels && <>
       <div className="search"><Icon name="search" /><input aria-label="Filter channels" placeholder={`Filter ${channels.length} channels`} value={filter} onChange={(e) => setFilter(e.target.value)} /></div>
       {shown && shown.length === 0 ? <p className="empty">No channel matches that.</p> :
-        <ul className="channels">{shown?.map((c, i) => <li key={i}><button onClick={() => playChannel(c)}>
-          {c.logo && <img src={c.logo} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />}
-          <span>{c.name}{c.group && <small>{c.group}</small>}</span>
-        </button></li>)}</ul>}
+        <ul className="channels">{shown?.map(channelRow)}</ul>}
       {channels.length > MOST_SHOWN && <p className="quiet">Showing the first {MOST_SHOWN} of {channels.length} - type to narrow it down.</p>}
     </>}
   </>

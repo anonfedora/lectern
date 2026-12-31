@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { open as pick, save as pickPlace } from '@tauri-apps/plugin-dialog'
 import { call, type Found, type Item, type Service, type Song, type Summary } from './api'
 import type { Ctx, NewItem } from './App'
-import { Field, Icon } from './bits'
+import { Divider, Field, Icon, usePaneWidth } from './bits'
 
 export const dayOf = (d: string | null, long = true) => d ? new Date(`${d}T12:00`).toLocaleDateString('en-GB', long ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : ''
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -16,7 +16,8 @@ export function timesOf(s: Service): string[] {
 }
 
 export function Plan(c: Ctx & { openService: (s: Service) => void }) {
-  const { service: s, setService, run, say, openService } = c
+  const { service: s, setService, run, say, openService, settings, save } = c
+  const shelf = usePaneWidth(settings, save, 'plan.shelf', 270, 200, 440, 'right')
   const [list, setList] = useState<Summary[]>([])
   const [making, setMaking] = useState(false)
   const [sure, setSure] = useState(false)
@@ -44,13 +45,14 @@ export function Plan(c: Ctx & { openService: (s: Service) => void }) {
   const today = iso(new Date())
   const groups: [string, Summary[]][] = [['Coming up', list.filter((x) => !x.template && (!x.date || x.date >= today)).reverse()], ['Earlier', list.filter((x) => !x.template && x.date && x.date < today)], ['Templates', list.filter((x) => x.template)]]
   return (
-    <main className="plan">
+    <main className="plan" style={{ gridTemplateColumns: `${shelf.width}px 6px minmax(0, 1fr)` }}>
       <aside className="shelf">
         <button className="show" onClick={() => setMaking(true)}><Icon name="plus" />New service</button>
         <button onClick={bring}>Open a service file</button>
         {gone && <p className="undo">“{gone.title}” deleted. <button onClick={() => { show(call<Service>('service_restore', { id: gone.id }), 'Brought back'); setGone(undefined) }}>Undo</button></p>}
         {groups.map(([t, l]) => l.length > 0 && <section key={t}><h2>{t}</h2><ul>{l.map((x) => <li key={x.id}><button aria-current={x.id === s.id ? 'true' : undefined} onClick={() => show(call<Service>('service_open', { id: x.id }))}><b>{x.title || 'No name'}</b><small>{[dayOf(x.date, false), `${x.items} ${x.items === 1 ? 'item' : 'items'}`].filter(Boolean).join(', ')}</small></button></li>)}</ul></section>)}
       </aside>
+      <Divider handle={shelf.handle} />
       <section className="sheet">
         {making ? <Make list={list} close={() => setMaking(false)} make={async (a) => { if (await show(call<Service>('service_new', a), 'Service made')) setMaking(false) }} /> : <>
           {s.template && <p className="warn">You are changing a template. To plan a day, press New service and start from it.</p>}

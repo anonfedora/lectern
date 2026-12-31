@@ -73,40 +73,103 @@ impl Songs {
         Ok(self.db.query_row("SELECT * FROM songs WHERE id=?", [id], row).optional()?)
     }
 
-    /// Title, hymn number or any line. An empty query lists everything.
-    pub fn search(&self, text: &str, limit: usize) -> Result<Vec<Song>> {
+    /// Title, hymn number or any line. An empty query lists everything. An empty language
+    /// means every language; otherwise only that one, applied before `limit` so narrowing to
+    /// one language doesn't cut into a library far bigger than `limit`.
+    pub fn search(&self, text: &str, language: &str, limit: usize) -> Result<Vec<Song>> {
         let t = text.trim();
+        let lang = language.trim();
         if t.is_empty() {
-            return collect(self.db.prepare_cached("SELECT * FROM songs ORDER BY title COLLATE NOCASE LIMIT ?")?.query_map([limit as i64], row)?);
+            return collect(self.db.prepare_cached("SELECT * FROM songs WHERE (?1 = '' OR language = ?1) ORDER BY title COLLATE NOCASE LIMIT ?2")?.query_map(params![lang, limit as i64], row)?);
         }
-        let mut hits: Vec<Song> = collect(self.db.prepare_cached("SELECT * FROM songs WHERE number=? ORDER BY book LIMIT 20")?.query_map([t], row)?)?;
+        let mut hits: Vec<Song> = collect(self.db.prepare_cached("SELECT * FROM songs WHERE number=?1 AND (?2 = '' OR language = ?2) ORDER BY book LIMIT 20")?.query_map(params![t, lang], row)?)?;
         let f = fold(t);
         let words: Vec<&str> = f.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
         if !words.is_empty() {
             let q = words.iter().map(|w| format!("\"{w}\"*")).collect::<Vec<_>>().join(" ");
-            let more = collect(self.db.prepare_cached("SELECT s.* FROM songs_fts f JOIN songs s ON s.id=f.rowid WHERE songs_fts MATCH ? ORDER BY bm25(songs_fts, 10.0, 1.0) LIMIT ?")?.query_map(params![q, limit as i64], row)?)?;
+            let more = collect(self.db.prepare_cached("SELECT s.* FROM songs_fts f JOIN songs s ON s.id=f.rowid WHERE songs_fts MATCH ?1 AND (?2 = '' OR s.language = ?2) ORDER BY bm25(songs_fts, 10.0, 1.0) LIMIT ?3")?.query_map(params![q, lang, limit as i64], row)?)?;
             for s in more { if !hits.iter().any(|h| h.id == s.id) { hits.push(s); } }
         }
         Ok(hits)
     }
 
+    /// The same song already in the library, if its title and words both match - so importing
+    /// a file, or opening a shared .lectern, never makes a second copy of a song already here.
+    pub fn duplicate_of(&self, title: &str, lyrics: &str) -> Result<Option<i64>> {
+        Ok(self.search(title, "", 50)?.into_iter().find(|x| x.title == title && x.lyrics.trim() == lyrics.trim()).map(|x| x.id))
+    }
+
+    /// Which of these already-here songs match the ones a file would import - so a church that
+    /// changes its mind about a file it brought in before can see what it added and take just
+    /// that back out, rather than finding each one by hand in a library of thousands.
+    pub fn matching(&self, songs: &[Song]) -> Result<Vec<Song>> {
+        let mut out = vec![];
+        for s in songs {
+            if let Some(id) = self.duplicate_of(&s.title, &s.lyrics)? { if let Some(found) = self.get(id)? { out.push(found); } }
+        }
+        Ok(out)
+    }
+
+    /// Deletes every one of these ids - the other half of `matching`, once the church has seen
+    /// the list and agreed to it.
+    pub fn delete_many(&self, ids: &[i64]) -> Result<usize> {
+        let mut n = 0;
+        for id in ids { self.delete(*id)?; n += 1; }
+        Ok(n)
+    }
+
+    /// How many songs are in each language, and the total - so a very large mixed-language
+    /// library can be understood at a glance, not just searched one guess at a time.
+    pub fn counts(&self) -> Result<Vec<(String, i64)>> {
+        collect_pairs(self.db.prepare_cached("SELECT language, count(*) FROM songs GROUP BY language ORDER BY count(*) DESC")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?)
+    }
+
+    /// Saves each of these already-built songs, skipping any that match one already here -
+    /// for the spreadsheet importer, which has fully-formed `Song`s ready to go rather than
+    /// files to parse one at a time. Returns how many were added, and how many were duplicates.
+    pub fn save_new(&self, songs: &[Song]) -> Result<(usize, usize)> {
+        let (mut n, mut dup) = (0, 0);
+        for s in songs {
+            if self.duplicate_of(&s.title, &s.lyrics)?.is_some() { dup += 1; } else { self.save(s)?; n += 1; }
+        }
+        Ok((n, dup))
+    }
+
     /// Imports OpenSong, OpenLyrics, ChordPro and plain text files.
-    /// Returns how many were added, and the names of files that could not be read.
-    pub fn import(&self, files: &[std::path::PathBuf], language: &str) -> Result<(usize, Vec<String>)> {
-        let (mut n, mut bad) = (0, vec![]);
+    /// Returns how many were added, how many were already here and skipped, and the names of
+    /// files that could not be read.
+    pub fn import(&self, files: &[std::path::PathBuf], language: &str) -> Result<(usize, usize, Vec<String>)> {
+        let (mut n, mut dup, mut bad) = (0, 0, vec![]);
         for p in files {
-            let name = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            let song = std::fs::read(p).ok().and_then(|b| crate::formats::song(p, &name, &crate::formats::decode(&b)));
-            match song {
-                Some(mut s) if !s.lyrics.trim().is_empty() => { s.language = language.into(); if s.title.is_empty() { s.title = name; } self.save(&s)?; n += 1; }
-                _ => bad.push(name),
+            match crate::formats::song_file(p, language) {
+                Some(s) => if self.duplicate_of(&s.title, &s.lyrics)?.is_some() { dup += 1; } else { self.save(&s)?; n += 1; },
+                None => bad.push(p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()),
             }
         }
-        Ok((n, bad))
+        Ok((n, dup, bad))
+    }
+
+    /// Re-tidies every song already here - for a library imported before this cleanup existed,
+    /// so it doesn't all need re-importing (which would just add new, separate copies rather
+    /// than fix the old ones already in services and on screen). Returns how many changed.
+    pub fn retidy_all(&self) -> Result<usize> {
+        let rows: Vec<(i64, String, String)> =
+            self.db.prepare_cached("SELECT id, title, lyrics FROM songs")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<std::result::Result<_, _>>()?;
+        let mut n = 0;
+        for (id, title, lyrics) in rows {
+            let tidied = tidy(&lyrics);
+            if tidied == lyrics { continue; }
+            self.db.execute("UPDATE songs SET lyrics=? WHERE id=?", params![tidied, id])?;
+            self.db.execute("DELETE FROM songs_fts WHERE rowid=?", [id])?;
+            self.db.execute("INSERT INTO songs_fts(rowid, title, lyrics) VALUES (?,?,?)", params![id, fold(&title), fold(&tidied)])?;
+            n += 1;
+        }
+        Ok(n)
     }
 }
 
 fn collect(rows: impl Iterator<Item = rusqlite::Result<Song>>) -> Result<Vec<Song>> { Ok(rows.collect::<std::result::Result<_, _>>()?) }
+fn collect_pairs(rows: impl Iterator<Item = rusqlite::Result<(String, i64)>>) -> Result<Vec<(String, i64)>> { Ok(rows.collect::<std::result::Result<_, _>>()?) }
 
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Song> {
     Ok(Song { id: r.get("id")?, title: r.get("title")?, number: r.get("number")?, book: r.get("book")?, language: r.get("language")?, author: r.get("author")?, copyright: r.get("copyright")?, lyrics: r.get("lyrics")? })
@@ -181,7 +244,7 @@ pub fn slides(lyrics: &str, max_lines: usize) -> Vec<Slide> {
 
 fn part_name(word: &str) -> &'static str {
     match word {
-        "verse" => "Verse", "chorus" => "Chorus", "pre-chorus" | "prechorus" => "Pre-Chorus",
+        "verse" => "Verse", "chorus" | "korus" => "Chorus", "pre-chorus" | "prechorus" => "Pre-Chorus",
         "bridge" => "Bridge", "intro" => "Intro", "outro" => "Outro", "refrain" => "Refrain", "tag" => "Tag", "ending" => "Ending",
         _ => "",
     }
@@ -206,7 +269,10 @@ pub fn tidy(lyrics: &str) -> String {
     let mut out: Vec<String> = Vec::new();
     let blank = |out: &Vec<String>| out.last().is_some_and(|l| !l.is_empty());
     for raw in lyrics.replace("\r\n", "\n").lines() {
-        let line = raw.trim();
+        let mut line = raw.trim();
+        // A stray ")" alone at the start of a line is never real lyrics - just a verse number
+        // ("2) ...") whose digit an earlier conversion stripped, leaving the bracket behind.
+        if let Some(rest) = line.strip_prefix(')') { line = rest.trim_start(); }
         if line.is_empty() { if blank(&out) { out.push(String::new()); } continue; }
         match as_header(line) {
             Some(name) => { if blank(&out) { out.push(String::new()); } out.push(format!("[{name}]")); }
@@ -310,6 +376,12 @@ mod tests {
     }
 
     #[test]
+    fn tidy_drops_a_stray_closing_bracket_left_over_from_stripped_verse_numbers() {
+        let messy = "[Verse 2]\n) Ga wasu bayi uku, aka yi kiransu,\nUbangijinsu ya damƙa.\n\nKORUS\n) Aike da abincinka.";
+        assert_eq!(tidy(messy), "[Verse 2]\nGa wasu bayi uku, aka yi kiransu,\nUbangijinsu ya damƙa.\n\n[Chorus]\nAike da abincinka.");
+    }
+
+    #[test]
     fn opensong_import() {
         let x = "<?xml version=\"1.0\"?><song><title>Test Hymn</title><author>Someone</author><hymn_number>12</hymn_number><lyrics>[V1]\n.G   C\n First line here\n Second _ line\n[C]\n Sing it\n; note\n[V2]\n Last</lyrics></song>";
         let s = from_opensong(x).unwrap();
@@ -330,13 +402,63 @@ mod tests {
     fn library_search() {
         let d = tempfile::tempdir().unwrap();
         let s = Songs::open(&d.path().join("songs.db")).unwrap();
-        assert_eq!(s.search("", 50).unwrap().len(), 4);
+        assert_eq!(s.search("", "", 50).unwrap().len(), 4);
         s.save(&Song { title: "Waƙar gwaji".into(), number: Some("301".into()), language: "Hausa".into(), lyrics: "Ƙaunar Ubangiji".into(), ..Default::default() }).unwrap();
-        assert_eq!(s.search("kaunar", 5).unwrap()[0].title, "Waƙar gwaji");
-        assert_eq!(s.search("301", 5).unwrap()[0].title, "Waƙar gwaji");
-        assert_eq!(s.search("once was lost", 5).unwrap()[0].title, "Amazing Grace");
+        assert_eq!(s.search("kaunar", "", 5).unwrap()[0].title, "Waƙar gwaji");
+        assert_eq!(s.search("301", "", 5).unwrap()[0].title, "Waƙar gwaji");
+        assert_eq!(s.search("once was lost", "", 5).unwrap()[0].title, "Amazing Grace");
         assert!(s.save(&Song::default()).is_err());
         drop(s);
-        assert_eq!(Songs::open(&d.path().join("songs.db")).unwrap().search("", 50).unwrap().len(), 5, "starter hymns are added once");
+        assert_eq!(Songs::open(&d.path().join("songs.db")).unwrap().search("", "", 50).unwrap().len(), 5, "starter hymns are added once");
+    }
+
+    #[test]
+    fn importing_the_same_file_twice_skips_the_second_time() {
+        let d = tempfile::tempdir().unwrap();
+        let s = Songs::open(&d.path().join("songs.db")).unwrap();
+        let file = d.path().join("My Song.txt");
+        std::fs::write(&file, "My Song\n\nFirst line\nSecond line").unwrap();
+        assert_eq!(s.import(&[file.clone()], "English").unwrap(), (1, 0, vec![]));
+        assert_eq!(s.import(&[file], "English").unwrap(), (0, 1, vec![]), "the same song shouldn't be added a second time");
+        assert_eq!(s.search("", "", 50).unwrap().iter().filter(|x| x.title == "My Song").count(), 1);
+    }
+
+    #[test]
+    fn importing_tidies_the_lyrics_so_a_whole_database_doesnt_need_doing_by_hand() {
+        let d = tempfile::tempdir().unwrap();
+        let s = Songs::open(&d.path().join("songs.db")).unwrap();
+        let file = d.path().join("Gwaji.txt");
+        std::fs::write(&file, "Gwaji\n\nKORUS\n) Layin farko.").unwrap();
+        s.import(&[file], "Hausa").unwrap();
+        assert_eq!(s.search("", "", 50).unwrap().iter().find(|x| x.title == "Gwaji").unwrap().lyrics, "[Chorus]\nLayin farko.");
+    }
+
+    #[test]
+    fn retidy_all_fixes_songs_saved_before_tidying_existed_and_leaves_clean_ones_alone() {
+        let d = tempfile::tempdir().unwrap();
+        let s = Songs::open(&d.path().join("songs.db")).unwrap();
+        let id = s.save(&Song { title: "Gwaji".into(), language: "Hausa".into(), lyrics: "KORUS\n) Layin farko.".into(), ..Default::default() }).unwrap();
+        // 1, not 5: the 4 already-tidy starter hymns are correctly left alone.
+        assert_eq!(s.retidy_all().unwrap(), 1, "only the untidy song should change");
+        assert_eq!(s.get(id).unwrap().unwrap().lyrics, "[Chorus]\nLayin farko.");
+        assert_eq!(s.retidy_all().unwrap(), 0, "running it again changes nothing further");
+    }
+
+    #[test]
+    fn matching_finds_only_the_songs_a_file_actually_added_and_delete_many_takes_just_those_out() {
+        let d = tempfile::tempdir().unwrap();
+        let s = Songs::open(&d.path().join("songs.db")).unwrap();
+        let from_file = Song { title: "From The File".into(), lyrics: "Its own words".into(), ..Default::default() };
+        let id = s.save(&from_file).unwrap();
+        let typed_by_hand = s.save(&Song { title: "Typed By Hand".into(), lyrics: "Unrelated words".into(), ..Default::default() }).unwrap();
+        let never_imported = Song { title: "Never Imported".into(), lyrics: "Not here".into(), ..Default::default() };
+
+        let found = s.matching(&[from_file, never_imported]).unwrap();
+        assert_eq!(found.len(), 1, "only the one that's actually here matches");
+        assert_eq!(found[0].id, id);
+
+        assert_eq!(s.delete_many(&[id]).unwrap(), 1);
+        assert!(s.get(id).unwrap().is_none());
+        assert!(s.get(typed_by_hand).unwrap().is_some(), "a song from somewhere else is untouched");
     }
 }

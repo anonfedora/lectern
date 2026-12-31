@@ -5,9 +5,42 @@ import { SlideView } from './slide'
 const paths: Record<string, string> = {
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5', plus: 'M12 5v14M5 12h14', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', close: 'M6 6l12 12M18 6L6 18',
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11.5a6 6 0 0 0 12 0M12 17.5V21', screen: 'M3 5h18v11H3zM8 20h8', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', edit: 'M4 20l1-4L16 5l3 3L8 19z',
+  star: 'M12 3l2.47 5.01 5.53.8-4 3.9.94 5.5L12 15.77l-4.94 2.44.94-5.5-4-3.9 5.53-.8z',
 }
 export const Icon = ({ name }: { name: keyof typeof paths | string }) => (
   <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>
+)
+
+/** A column width the operator can drag wider or narrower, remembered under `id` in Settings
+    so it's still that width next time Lectern opens. `grow` says which side of the divider
+    this pane is on: a pane to the divider's right grows as the divider moves left, so its
+    width tracks the drag inverted. */
+export function usePaneWidth(settings: Settings | undefined, save: (p: Partial<Settings>) => void, id: string, def: number, min: number, max: number, grow: 'left' | 'right') {
+  const [width, setWidth] = useState(settings?.paneWidths[id] ?? def)
+  const drag = useRef<{ x: number; w: number } | null>(null)
+  const handle = {
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      drag.current = { x: e.clientX, w: width }
+      e.currentTarget.setPointerCapture(e.pointerId)
+      document.body.style.cursor = 'col-resize'
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+      if (!drag.current) return
+      const dx = (e.clientX - drag.current.x) * (grow === 'right' ? 1 : -1)
+      setWidth(Math.min(max, Math.max(min, drag.current.w + dx)))
+    },
+    onPointerUp: () => {
+      if (!drag.current) return
+      drag.current = null
+      document.body.style.cursor = ''
+      save({ paneWidths: { ...settings?.paneWidths, [id]: width } })
+    },
+  }
+  return { width, handle }
+}
+
+export const Divider = ({ handle }: { handle: ReturnType<typeof usePaneWidth>['handle'] }) => (
+  <div className="divider" role="separator" aria-orientation="vertical" {...handle} />
 )
 
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {

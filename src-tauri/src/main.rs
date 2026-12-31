@@ -109,13 +109,13 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::boot, commands::find, commands::chapter, commands::show_scripture, commands::show_song, commands::show_image, commands::show_slides, commands::show_text,
             commands::preview_go, commands::take, commands::step, commands::go, commands::screen, commands::use_version,
-            commands::songs_search, commands::song_get, commands::song_save, commands::song_delete, commands::songs_import, commands::bible_import, commands::bible_remove,
+            commands::songs_search, commands::songs_counts, commands::song_get, commands::song_save, commands::song_delete, commands::songs_import, commands::songs_retidy, commands::songs_import_sheet, commands::songs_match_files, commands::songs_delete_many, commands::bible_import, commands::bible_remove, commands::bible_rename,
             commands::song_tidy, commands::settings_save, commands::service_save, commands::services_list, commands::service_open, commands::service_new, commands::service_delete, commands::service_restore,
-            commands::service_export, commands::service_import, commands::service_print, stream::stream_get, stream::stream_save, stream::stream_scene, commands::media_add, commands::toggle_fullscreen, commands::notice_hide, commands::notice_show,
+            commands::service_export, commands::service_import, commands::service_print, stream::stream_get, stream::stream_save, stream::stream_scene, commands::media_add, commands::logo_add, commands::toggle_fullscreen, commands::notice_hide, commands::notice_show,
             commands::timer_start, commands::timer_hide, commands::queue_add, commands::queue_remove, commands::queue_use,
             pictures::pictures_search, pictures::picture_get, songs_online::hymns_search_online,
             outputs::frame, outputs::pulse, outputs::outputs, outputs::output_open, outputs::output_close, outputs::web_show, outputs::web_hide,
-            channels::channel_open, channels::channel_play, channels::channel_current, channels::channel_hide,
+            channels::channel_open, channels::channel_play, channels::channel_play_camera, channels::channel_current, channels::channel_hide, channels::channel_favorite,
             listener::listen_start, listener::listen_stop, listener::inputs, speech_model::model_download, speech_model::model_status,
         ])
         .run(tauri::generate_context!())

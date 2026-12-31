@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { call, type Boot, type Item, type Live, type ObsStatus, type Outputs, type Reference, type Service, type Settings, type StreamView, type Version } from './api'
-import { Countdown, frameOf, Icon, Monitor } from './bits'
+import { Countdown, Divider, frameOf, Icon, Monitor, usePaneWidth } from './bits'
 import { Board } from './Board'
 import { CountdownForm, Pictures, Scripture, Songs, Words } from './Find'
 import { Look } from './Look'
@@ -66,6 +66,13 @@ export function App() {
   const say = useCallback((text: string, bad = false) => setNote({ text, bad }), [])
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(undefined), note.bad ? 7000 : 3500); return () => clearTimeout(t) }, [note])
   const run = useCallback(<T,>(p: Promise<T>) => p.catch((e) => { say(String(e), true); return undefined }), [say])
+  const save = (s: Partial<Settings>) => {
+    const next = { ...settings, ...s } as Settings
+    setSettings(next)
+    run(call<Boot['themes']>('settings_save', { settings: next }).then((themes) => setBoot((b) => b && { ...b, themes })))
+  }
+  const board = usePaneWidth(settings, save, 'desk.board', 248, 180, 420, 'right')
+  const screens = usePaneWidth(settings, save, 'desk.screens', 380, 300, 620, 'left')
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -88,11 +95,6 @@ export function App() {
   if (fatal) return <main className="fatal"><h1>Lectern can’t open its library</h1><p>{fatal}</p><p>Run “npm run bibles”, then start Lectern again.</p></main>
   if (!boot || !live || !settings || !outputs || !service) return null
 
-  const save = (s: Partial<Settings>) => {
-    const next = { ...settings, ...s }
-    setSettings(next)
-    run(call<Boot['themes']>('settings_save', { settings: next }).then((themes) => setBoot((b) => b && { ...b, themes })))
-  }
   const setService = (s: Service) => { putService(s); run(call('service_save', { service: s })) }
   const openService = (s: Service) => { putService(s); choose(undefined) }
   /** Fills an open place from the template when one is chosen, else goes in after the chosen card, else at the end. */
@@ -145,8 +147,9 @@ export function App() {
       {view === 'stream' && <Stream {...ctx} obs={obs} />}
       {view === 'look' && <Look {...ctx} />}
       {view === 'setup' && <Setup {...ctx} done={() => { save({ setupDone: true }); setView('service') }} />}
-      <div className="desk" hidden={view !== 'service'}>
+      <div className="desk" hidden={view !== 'service'} style={{ gridTemplateColumns: `${board.width}px 6px minmax(0, 1fr) 6px ${screens.width}px` }}>
         <Board {...ctx} setTab={setTab} plan={() => setView('plan')} />
+        <Divider handle={board.handle} />
         <main className="find">
           <div className="tabs" role="tablist">{TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
           <div hidden={tab !== 'Scripture'} className="pane"><Scripture {...ctx} heard={heard[0]} /></div>
@@ -154,6 +157,7 @@ export function App() {
           {tab === 'Pictures' && <div className="pane"><Pictures {...ctx} /></div>}
           {tab === 'Words' && <div className="pane"><Words {...ctx} /><CountdownForm {...ctx} /></div>}
         </main>
+        <Divider handle={screens.handle} />
         <aside className="screens">
           <section className={`out ${liveNow ? 'live' : ''}`}>
             <h2><span className="tally">{outputs.web ? 'Web page on screen' : liveNow ? 'On screen' : { show: 'Nothing on screen', black: 'Screen is black', clear: 'Words hidden', logo: 'Logo showing' }[live.screen]}</span><span>{live.live?.title}</span></h2>

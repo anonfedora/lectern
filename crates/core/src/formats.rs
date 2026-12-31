@@ -4,8 +4,9 @@
 //! Songs:  OpenSong, OpenLyrics (OpenLP), ChordPro, plain text.
 
 use crate::bible::{Verse, Version};
-use crate::songs::{from_opensong, from_text, section_name, Song};
+use crate::songs::{from_opensong, from_text, section_name, tidy, Song};
 use crate::{usfm, Error, Result};
+use calamine::Reader;
 use roxmltree::{Document, Node, ParsingOptions};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -152,6 +153,20 @@ pub fn song(path: &Path, name: &str, text: &str) -> Option<Song> {
     Some(from_text(name, text))
 }
 
+/// Reads one song file from disk into a tidied `Song` tagged with `language` - the one thing
+/// `song()` itself can't know, since the file alone doesn't say what language it's in. `None`
+/// if the file can't be read as a song at all (used both for importing it, and for finding it
+/// again later to take back out).
+pub fn song_file(path: &Path, language: &str) -> Option<Song> {
+    let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut s = std::fs::read(path).ok().and_then(|b| song(path, &name, &decode(&b)))?;
+    if s.lyrics.trim().is_empty() { return None; }
+    s.language = language.into();
+    if s.title.is_empty() { s.title = name; }
+    s.lyrics = tidy(&s.lyrics);
+    Some(s)
+}
+
 fn openlyrics(s: &str) -> Option<Song> {
     let d = xml(s)?;
     let root = d.root_element();
@@ -214,6 +229,43 @@ fn chordpro(name: &str, s: &str) -> Song {
     out
 }
 
+/// Reads a CSV or XLSX spreadsheet of songs - a dataset, not Lectern's own format - by column
+/// name rather than position, so the columns can be in any order and the file can carry others
+/// Lectern doesn't use (Album, Year, Source, tokens, whatever else). Recognises Title, Artist,
+/// Lyrics, Language and Genre, however they're capitalised. `genre` keeps only rows whose Genre
+/// matches it exactly (case-insensitively), or every row if it's blank. Returns the songs found,
+/// already tidied, and how many rows were skipped (genre didn't match, or no title or lyrics).
+pub fn sheet(path: &Path, genre: &str) -> Result<(Vec<Song>, usize)> {
+    let bad = || Error::User("Couldn't read that as a spreadsheet. Use CSV or XLSX, with a header row naming the columns.".into());
+    let mut rows: Vec<Vec<String>> = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv")) {
+        let mut r = csv::ReaderBuilder::new().has_headers(false).flexible(true).from_path(path).map_err(|_| bad())?;
+        r.records().filter_map(|r| r.ok()).map(|r| r.iter().map(str::to_string).collect()).collect()
+    } else {
+        let mut wb = calamine::open_workbook_auto(path).map_err(|_| bad())?;
+        let (_, range) = wb.worksheets().into_iter().next().ok_or_else(bad)?;
+        range.rows().map(|r| r.iter().map(|c| c.to_string()).collect()).collect()
+    };
+    if rows.is_empty() { return Err(bad()); }
+    let header = rows.remove(0);
+    let col = |name: &str| header.iter().position(|h| h.trim().eq_ignore_ascii_case(name));
+    let (title_i, artist_i, lyrics_i, lang_i, genre_i) = (col("title"), col("artist"), col("lyrics"), col("language"), col("genre"));
+    let get = |row: &[String], i: Option<usize>| i.and_then(|i| row.get(i)).map(|s| s.trim().to_string()).unwrap_or_default();
+    let genre = genre.trim();
+    let (mut songs, mut skipped) = (vec![], 0);
+    for row in &rows {
+        let (title, lyrics) = (get(row, title_i), get(row, lyrics_i));
+        if title.is_empty() || lyrics.is_empty() { skipped += 1; continue; }
+        if !genre.is_empty() && !get(row, genre_i).eq_ignore_ascii_case(genre) { skipped += 1; continue; }
+        let language = get(row, lang_i);
+        let artist = get(row, artist_i);
+        songs.push(Song {
+            title, language: if language.is_empty() { "English".into() } else { language },
+            author: (!artist.is_empty()).then_some(artist), lyrics: crate::songs::tidy(&lyrics), ..Default::default()
+        });
+    }
+    Ok((songs, skipped))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -263,5 +315,27 @@ mod tests {
         assert_eq!(s.lyrics, "First line\nsecond line\n\n[Chorus]\nSing it\n\nLast");
         let s = song(Path::new("a.txt"), "a", "My Title\n\nline one\nline two").unwrap();
         assert_eq!((s.title.as_str(), s.lyrics.as_str()), ("My Title", "line one\nline two"));
+    }
+
+    #[test]
+    fn reads_a_spreadsheet_by_column_name_filtering_by_genre_and_skipping_blank_rows() {
+        let d = tempfile::tempdir().unwrap();
+        // Columns in a different order than Lectern uses them, with extras it ignores (Album,
+        // Year, subgenre...), the same shape as a real exported dataset.
+        let csv = "S/N,Title,Genre,Artist,Album,Year,Lyrics,Language,subgenre,Source,Time,Region,Group,tokens,clean_text\n\
+            1,Amazing Day,gospel,Jane Doe,Album A,2020,\"KORUS\n) Yesu mai ceto, ya zo duniya\",Hausa,Praise,Src,180,West,A,50,x\n\
+            2,Dance Hit,Afrobeat,John Smith,Album B,2021,Dance all night long,English,Party,Src,200,East,B,40,x\n\
+            3,No Words,Gospel,Someone,Album C,2019,,English,,,,,,0,x\n";
+        let p = file(d.path(), "songs.csv", csv);
+        let (songs, skipped) = sheet(&p, "Gospel").unwrap();
+        assert_eq!(songs.len(), 1, "only the Gospel row with real lyrics");
+        assert_eq!(skipped, 2, "Afrobeat, and the Gospel row with no lyrics");
+        let s = &songs[0];
+        assert_eq!((s.title.as_str(), s.author.as_deref(), s.language.as_str()), ("Amazing Day", Some("Jane Doe"), "Hausa"));
+        // Tidied the same way a plain-text import is: KORUS becomes [Chorus], the stray ")" is gone.
+        assert_eq!(s.lyrics, "[Chorus]\nYesu mai ceto, ya zo duniya");
+
+        let (all, skipped) = sheet(&p, "").unwrap();
+        assert_eq!((all.len(), skipped), (2, 1), "blank genre keeps every row with a title and lyrics");
     }
 }

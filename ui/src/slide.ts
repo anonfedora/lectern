@@ -24,7 +24,8 @@ export function clockText(ends: number): string {
 export class SlideView {
   private bg: HTMLElement
   private layers: [HTMLElement, HTMLElement]
-  private mark: HTMLImageElement
+  private markImg: HTMLImageElement
+  private markVideo: HTMLVideoElement
   private big: HTMLImageElement
   private front = 0
   private words = ''
@@ -51,8 +52,14 @@ export class SlideView {
     this.layers = [el('sv-layer', root), el('sv-layer', root)]
     this.big = root.appendChild(document.createElement('img'))
     this.big.className = 'sv-big'
-    this.mark = root.appendChild(document.createElement('img'))
-    this.mark.className = 'sv-mark'
+    this.markImg = root.appendChild(document.createElement('img'))
+    this.markImg.className = 'sv-mark'
+    this.markVideo = root.appendChild(document.createElement('video'))
+    this.markVideo.className = 'sv-mark'
+    this.markVideo.muted = true
+    this.markVideo.loop = true
+    this.markVideo.playsInline = true
+    this.markVideo.style.display = 'none'
     this.notice = el('sv-notice', root)
     this.notice.innerHTML =
       '<svg class="sv-notice-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10v4a1 1 0 0 0 1 1h2l5 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M14 8.5a4 4 0 0 1 0 7M17 6a7 7 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
@@ -70,7 +77,8 @@ export class SlideView {
     this.timerEl.append(this.timerClock)
     this.timerBig = el('sv-timer-big', root)
     this.timerTick = setInterval(() => this.applyTimer(), 500)
-    for (const i of [this.big, this.mark]) { i.alt = ''; i.onerror = () => { i.style.display = 'none' } }
+    for (const i of [this.big, this.markImg]) { i.alt = ''; i.onerror = () => { i.style.display = 'none' } }
+    this.markVideo.onerror = () => { this.markVideo.style.display = 'none' }
   }
 
   destroy() { clearInterval(this.timerTick) }
@@ -144,10 +152,17 @@ export class SlideView {
 
     const src = logo.path ? fileUrl(logo.path) : ''
     const h = this.root.clientHeight
-    if (src && this.mark.src !== src) { this.mark.src = src; this.big.src = src }
+    // A video logo only animates in the corner watermark - the full-screen Logo button still
+    // wants a still picture, so .big is left alone and simply hides itself (onerror) for a video.
+    const isVideo = /\.(mp4|webm|mov|m4v)$/i.test(logo.path ?? '')
+    if (src && this.big.src !== src) this.big.src = src
     this.big.style.display = src && f.screen === 'logo' ? 'block' : 'none'
+    const mark = isVideo ? this.markVideo : this.markImg
+    const idle = isVideo ? this.markImg : this.markVideo
+    idle.style.display = 'none'
+    if (src && mark.src !== src) { mark.src = src; if (isVideo) this.markVideo.play().catch(() => {}) }
     const show = !!src && logo.watermark && !black && f.screen !== 'logo'
-    Object.assign(this.mark.style, {
+    Object.assign(mark.style, {
       display: show ? 'block' : 'none', height: `${(h * logo.size) / 100}px`, opacity: String(logo.opacity / 100),
       top: logo.corner[0] === 't' ? '4%' : 'auto', bottom: logo.corner[0] === 'b' ? '4%' : 'auto',
       left: logo.corner[1] === 'l' ? '2.5%' : 'auto', right: logo.corner[1] === 'r' ? '2.5%' : 'auto',

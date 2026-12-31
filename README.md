@@ -51,7 +51,7 @@ Right under it, **Countdown** sets a minutes-and-label timer ("Starting in", say
 
 ## Songs
 
-"Search free hymns online" (under Songs) searches a small public-domain and openly licensed hymn catalogue and imports straight in, already credited. For anything else — a CCLI-licensed modern song, say — paste the words into **New song**, press **Tidy formatting** to straighten out however the headers were written (`CHORUS`, `Verse 2:`, `pre-chorus`, however), and fill in Author or Copyright.
+"Search free hymns online" (under Songs) searches a small public-domain and openly licensed hymn catalogue and imports straight in, already credited. For anything else — a CCLI-licensed modern song, say — paste the words into **New song**, press **Tidy formatting** to straighten out however the headers were written (`CHORUS`, `Verse 2:`, `pre-chorus`, however), and fill in Author or Copyright. Importing a folder, or a CSV/XLSX spreadsheet by column name (with an optional Genre filter, "Gospel" say), tidies every song the same way and skips any that's already in the library — a large library can be narrowed by **Language**, with a count beside each one. Changed your mind about a file you brought in? **Remove songs from a file** matches it against your library and lets you take out just those.
 
 Setup has a switch, "A song can't go live without an author or a copyright note" — turn it on and Lectern simply won't put an uncredited song on screen. 26 built-in looks are there to match it to your church, under Look.
 
@@ -153,7 +153,15 @@ What keeps it steady:
 <td align="center"><sub>Free pictures, or a web page</sub></td>
 <td align="center"><sub>Notices and announcements</sub></td>
 </tr>
+<tr>
+<td width="33%"><img src="design/Lectern%20church%20presentation%20app-png/Network%20stream%20and%20favorites.png" alt="A channel list opened from a pasted M3U address, two starred favorites above it, and addresses opened before remembered as chips"></td>
+</tr>
+<tr>
+<td align="center"><sub>A network stream or channel list, favorited and remembered</sub></td>
+</tr>
 </table>
+
+A connected camera or capture device — including OBS's own Virtual Camera — projects full-screen the same way, under Pictures → **Show a camera**.
 
 More screenshots are in [`design/`](design).
 

@@ -1,9 +1,9 @@
 //! Parsing a channel-list playlist (M3U) for the "Open Network Stream" style browser.
 //! See src-tauri/src/channels.rs for the network fetch and the window that plays one.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Channel {
     pub name: String,
     pub url: String,
@@ -44,9 +44,29 @@ pub fn parse_m3u(text: &str, most: usize) -> Vec<Channel> {
     out
 }
 
+/// Favoriting is a toggle, since the operator presses the same star whether adding or taking
+/// away: already there (by url - a channel can be re-listed under a slightly different name
+/// another source) means take it off, otherwise add it.
+pub fn toggle_favorite(favorites: &mut Vec<Channel>, channel: Channel) {
+    match favorites.iter().position(|c| c.url == channel.url) {
+        Some(i) => { favorites.remove(i); }
+        None => favorites.push(channel),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn starring_a_channel_twice_adds_then_removes_it() {
+        let mut favorites = vec![];
+        let a = Channel { name: "A".into(), url: "http://a".into(), logo: None, group: None };
+        toggle_favorite(&mut favorites, a.clone());
+        assert_eq!(favorites, vec![a.clone()]);
+        toggle_favorite(&mut favorites, a);
+        assert!(favorites.is_empty());
+    }
 
     #[test]
     fn parses_names_logos_and_groups_from_a_channel_list() {

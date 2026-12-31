@@ -261,7 +261,9 @@ pub fn change_version(app: &AppHandle, s: &App, code: &str) -> Result<(), Error>
 pub fn use_version(app: AppHandle, s: S, code: String) -> Out<()> { Ok(change_version(&app, &s, &code)?) }
 
 #[tauri::command]
-pub fn songs_search(s: S, text: String) -> Out<Vec<Song>> { Ok(lock(&s.songs).search(&text, 300)?) }
+pub fn songs_search(s: S, text: String, language: String) -> Out<Vec<Song>> { Ok(lock(&s.songs).search(&text, &language, 300)?) }
+#[tauri::command]
+pub fn songs_counts(s: S) -> Out<Vec<(String, i64)>> { Ok(lock(&s.songs).counts()?) }
 #[tauri::command]
 pub fn song_get(s: S, id: i64) -> Out<Option<Song>> { Ok(lock(&s.songs).get(id)?) }
 #[tauri::command]
@@ -272,7 +274,44 @@ pub fn song_tidy(lyrics: String) -> String { tidy(&lyrics) }
 #[tauri::command]
 pub fn song_delete(s: S, id: i64) -> Out<()> { Ok(lock(&s.songs).delete(id)?) }
 #[tauri::command(async)]
-pub fn songs_import(s: S, files: Vec<PathBuf>, language: String) -> Out<(usize, Vec<String>)> { Ok(lock(&s.songs).import(&files, &language)?) }
+pub fn songs_import(s: S, files: Vec<PathBuf>, language: String) -> Out<(usize, usize, Vec<String>)> { Ok(lock(&s.songs).import(&files, &language)?) }
+/// A one-time cleanup for a library imported before tidying was automatic.
+#[tauri::command(async)]
+pub fn songs_retidy(s: S) -> Out<usize> { Ok(lock(&s.songs).retidy_all()?) }
+/// A CSV or XLSX dataset of songs, by column name - Title, Artist, Lyrics, Language, Genre.
+/// Returns how many were added, how many were already here, and how many rows were skipped
+/// (genre didn't match, or no title or lyrics).
+#[tauri::command(async)]
+pub fn songs_import_sheet(s: S, files: Vec<PathBuf>, genre: String) -> Out<(usize, usize, usize)> {
+    let (mut added, mut dup, mut skipped) = (0, 0, 0);
+    for f in &files {
+        let (songs, sk) = formats::sheet(f, &genre)?;
+        skipped += sk;
+        let (n, d) = lock(&s.songs).save_new(&songs)?;
+        added += n;
+        dup += d;
+    }
+    Ok((added, dup, skipped))
+}
+
+/// Which songs already here were added by this file (or files) - a preview, nothing deleted
+/// yet. `genre` narrows a spreadsheet the same way importing it would; it's ignored for plain
+/// song files.
+#[tauri::command(async)]
+pub fn songs_match_files(s: S, files: Vec<PathBuf>, genre: String) -> Out<Vec<Song>> {
+    let mut candidates = vec![];
+    for f in &files {
+        if f.extension().is_some_and(|e| ["csv", "xlsx", "xls"].contains(&e.to_string_lossy().to_lowercase().as_str())) {
+            candidates.extend(formats::sheet(f, &genre)?.0);
+        } else if let Some(song) = formats::song_file(f, "") {
+            candidates.push(song);
+        }
+    }
+    Ok(lock(&s.songs).matching(&candidates)?)
+}
+/// Deletes exactly these songs - the confirmed half of `songs_match_files`.
+#[tauri::command]
+pub fn songs_delete_many(s: S, ids: Vec<i64>) -> Out<usize> { Ok(lock(&s.songs).delete_many(&ids)?) }
 
 #[tauri::command(async)]
 pub fn bible_import(s: S, files: Vec<PathBuf>) -> Out<(Version, usize, Vec<Version>)> {
@@ -289,6 +328,18 @@ pub fn bible_remove(s: S, code: String) -> Out<Vec<Version>> {
     let mut set = lock(&s.settings);
     if set.version == code { set.version = "KJV".into(); }
     if set.second_version.as_deref() == Some(&code) { set.second_version = None; }
+    store::save(&s.dir.join("settings.json"), &*set)?;
+    Ok(b.versions()?)
+}
+/// A free file's own metadata often only has the language ("EN") where the real translation
+/// name belongs - lets the church fix an imported version's code and name after the fact.
+#[tauri::command(async)]
+pub fn bible_rename(s: S, code: String, new_code: String, new_name: String) -> Out<Vec<Version>> {
+    let mut b = lock(&s.bible);
+    let new_code = b.rename(&code, &new_code, &new_name)?;
+    let mut set = lock(&s.settings);
+    if set.version == code { set.version = new_code.clone(); }
+    if set.second_version.as_deref() == Some(&code) { set.second_version = Some(new_code); }
     store::save(&s.dir.join("settings.json"), &*set)?;
     Ok(b.versions()?)
 }
@@ -388,6 +439,20 @@ pub fn toggle_fullscreen(app: AppHandle) -> Out<()> {
 pub fn media_add(s: S, path: PathBuf) -> Out<String> {
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     if !["png", "jpg", "jpeg", "webp", "gif", "svg"].contains(&ext.as_str()) { return Err(Fail("Use a PNG, JPG, WebP, GIF or SVG picture.".into())); }
+    let to = s.dir.join("media").join(format!("{}.{ext}", crate::pictures::stamp()));
+    std::fs::copy(&path, &to)?;
+    Ok(to.to_string_lossy().into_owned())
+}
+
+/// Same, but for the church logo specifically - a short looping video is welcome too, not just
+/// a still picture. Kept separate from media_add so a plain picture (background, slideshow) can
+/// never end up holding a video by accident.
+#[tauri::command(async)]
+pub fn logo_add(s: S, path: PathBuf) -> Out<String> {
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if !["png", "jpg", "jpeg", "webp", "gif", "svg", "mp4", "webm", "mov", "m4v"].contains(&ext.as_str()) {
+        return Err(Fail("Use a PNG, JPG, WebP, GIF or SVG picture, or an MP4, WebM or MOV video.".into()));
+    }
     let to = s.dir.join("media").join(format!("{}.{ext}", crate::pictures::stamp()));
     std::fs::copy(&path, &to)?;
     Ok(to.to_string_lossy().into_owned())

@@ -28,6 +28,14 @@ export function Setup({ boot, settings, outputs, listening, save, run, say, setV
     if (display === '') return run(call('output_close', { kind })).then(() => save({ [kind]: null }))
     return run(call('output_open', { kind, display })).then(() => save({ [kind]: display }))
   }
+  const [renaming, setRenaming] = useState<string>()
+  const [renameCode, setRenameCode] = useState('')
+  const [renameName, setRenameName] = useState('')
+  const startRename = (v: Version) => { setRenaming(v.code); setRenameCode(v.code); setRenameName(v.name) }
+  const saveRename = async (code: string) => {
+    const r = await run(call<Version[]>('bible_rename', { code, newCode: renameCode, newName: renameName }))
+    if (r) { setVersions(r); setRenaming(undefined); say('Updated') }
+  }
   const bring = async () => {
     const files = await pick({ multiple: true, title: 'Choose a Bible file', filters: [{ name: 'Bibles', extensions: ['xml', 'zip', 'usfm', 'sfm', 'osis', 'xmm'] }, { name: 'All files', extensions: ['*'] }] })
     if (!files?.length) return
@@ -63,7 +71,16 @@ export function Setup({ boot, settings, outputs, listening, save, run, say, setV
       </section>
       <section>
         <h2>Bibles</h2>
-        <ul className="bibles">{boot.versions.map((v, i) => <li key={v.code}><b>{v.code}</b><span>{v.name}<small>{v.language}. {v.notice}</small></span>{i >= 4 && <button onClick={() => run(call<Version[]>('bible_remove', { code: v.code })).then((x) => x && setVersions(x))}>Remove</button>}</li>)}</ul>
+        <ul className="bibles">{boot.versions.map((v, i) => <li key={v.code}>
+          {renaming === v.code ? <form onSubmit={(e) => { e.preventDefault(); saveRename(v.code) }}>
+            <Field label="Code"><input value={renameCode} onChange={(e) => setRenameCode(e.target.value)} maxLength={8} required /></Field>
+            <Field label="Name"><input value={renameName} onChange={(e) => setRenameName(e.target.value)} required /></Field>
+            <button className="show">Save</button><button type="button" onClick={() => setRenaming(undefined)}>Cancel</button>
+          </form> : <>
+            <b>{v.code}</b><span>{v.name}<small>{v.language}. {v.notice}</small></span>
+            {i >= 4 && <div className="row"><button onClick={() => startRename(v)}>Rename</button><button onClick={() => run(call<Version[]>('bible_remove', { code: v.code })).then((x) => x && setVersions(x))}>Remove</button></div>}
+          </>}
+        </li>)}</ul>
         <button disabled={busy} onClick={bring}>{busy ? 'Adding the Bible' : 'Import a Bible'}</button>
         <p className="quiet">Reads Zefania XML, OSIS XML, OpenSong and USFM. Check that you’re allowed to use a translation before importing it.</p>
       </section>

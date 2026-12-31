@@ -12,11 +12,16 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
-/// The address currently playing, if the channel window is open. Kept here (not just in the
-/// window) so a late-opening player page can ask for it, the same way the projector asks for
-/// the current Frame instead of waiting to be told.
+/// Either a network address or a local camera device - whichever the channel window is
+/// currently showing. Kept here (not just in the window) so a late-opening player page can
+/// ask for it, the same way the projector asks for the current Frame instead of waiting to
+/// be told.
 #[derive(Default)]
-pub struct Channels { current: Mutex<Option<String>> }
+pub struct Channels { current: Mutex<Option<Source>> }
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Source { Url { address: String }, Camera { device: String } }
 
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
@@ -28,10 +33,10 @@ fn offline(_: ureq::Error) -> Fail { Fail("Can't reach that address. Check the i
 const MOST_BYTES: u64 = 20_000_000;
 const MOST_CHANNELS: usize = 20_000;
 
-fn play(app: &AppHandle, s: &App, address: &str) -> Result<(), Fail> {
-    *lock(&s.channels.current) = Some(address.to_string());
+fn play(app: &AppHandle, s: &App, source: Source) -> Result<(), Fail> {
+    *lock(&s.channels.current) = Some(source.clone());
     if app.get_webview_window("channel").is_some() {
-        let _ = app.emit_to("channel", "play", address);
+        let _ = app.emit_to("channel", "play", &source);
         return Ok(());
     }
     let wanted = lock(&s.settings).projector.clone();
@@ -49,6 +54,14 @@ pub fn hide(app: &AppHandle, s: &App) {
     if let Some(w) = app.get_webview_window("channel") { let _ = w.destroy(); }
 }
 
+/// An address that worked - whether it played directly or opened a list - is worth remembering,
+/// so pasting it again next time it's needed doesn't mean retyping or re-finding it.
+fn remember(app: &AppHandle, s: &App, address: &str) {
+    let set = { let mut x = lock(&s.settings); lectern_core::store::remember(&mut x.channel_history, address); x.clone() };
+    let _ = lectern_core::store::save(&s.dir.join("settings.json"), &set);
+    let _ = app.emit_to("operator", "settings", &set);
+}
+
 /// Paste a URL: a channel list (many channels) comes back for the operator to choose from;
 /// anything else - including a single direct stream - plays immediately, full-screen.
 #[tauri::command(async)]
@@ -62,24 +75,42 @@ pub fn channel_open(app: AppHandle, s: State<'_, Arc<App>>, address: String) -> 
     r.body_mut().as_reader().take(MOST_BYTES + 1).read_to_end(&mut b)?;
     if b.len() as u64 > MOST_BYTES { return Err(Fail("That's too big to be a channel list. Paste one channel's own address instead.".into())); }
     let text = String::from_utf8_lossy(&b);
-    if text.trim_start().starts_with("#EXTM3U") && !is_hls_manifest(&text) {
+    let opened = if text.trim_start().starts_with("#EXTM3U") && !is_hls_manifest(&text) {
         let channels = parse_m3u(&text, MOST_CHANNELS);
-        return match channels.len() {
-            0 => Err(Fail("No channels found in that list.".into())),
-            1 => { play(&app, &s, &channels[0].url)?; Ok(Opened::Playing) }
-            _ => Ok(Opened::Channels { channels }),
-        };
-    }
-    play(&app, &s, u.as_str())?;
-    Ok(Opened::Playing)
+        match channels.len() {
+            0 => return Err(Fail("No channels found in that list.".into())),
+            1 => { play(&app, &s, Source::Url { address: channels[0].url.clone() })?; Opened::Playing }
+            _ => Opened::Channels { channels },
+        }
+    } else {
+        play(&app, &s, Source::Url { address: u.as_str().to_string() })?;
+        Opened::Playing
+    };
+    remember(&app, &s, &full);
+    Ok(opened)
 }
 
 /// Play one channel directly - from the list channel_open just returned, or a saved one.
 #[tauri::command(async)]
-pub fn channel_play(app: AppHandle, s: State<'_, Arc<App>>, address: String) -> Out<()> { play(&app, &s, &address) }
+pub fn channel_play(app: AppHandle, s: State<'_, Arc<App>>, address: String) -> Out<()> { play(&app, &s, Source::Url { address }) }
+
+/// Show a local camera (or any other OS-level video input - a capture card, OBS's own Virtual
+/// Camera, a phone-streaming app's virtual webcam) full-screen, the same way a direct stream
+/// does. The device itself is picked and captured in the browser, by the channel window's own
+/// JavaScript (getUserMedia) - this just opens and positions the window for it.
+#[tauri::command(async)]
+pub fn channel_play_camera(app: AppHandle, s: State<'_, Arc<App>>, device: String) -> Out<()> { play(&app, &s, Source::Camera { device }) }
 
 #[tauri::command]
-pub fn channel_current(s: State<Arc<App>>) -> Option<String> { lock(&s.channels.current).clone() }
+pub fn channel_current(s: State<Arc<App>>) -> Option<Source> { lock(&s.channels.current).clone() }
 
 #[tauri::command]
 pub fn channel_hide(app: AppHandle, s: State<Arc<App>>) { hide(&app, &s); let _ = app.emit_to("operator", "outputs", outputs::status(&app)); }
+
+/// Star a channel, or un-star it if it's already starred.
+#[tauri::command]
+pub fn channel_favorite(app: AppHandle, s: State<Arc<App>>, channel: Channel) {
+    let set = { let mut x = lock(&s.settings); lectern_core::channels::toggle_favorite(&mut x.favorite_channels, channel); x.clone() };
+    let _ = lectern_core::store::save(&s.dir.join("settings.json"), &set);
+    let _ = app.emit_to("operator", "settings", &set);
+}

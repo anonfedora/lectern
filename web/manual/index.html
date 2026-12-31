@@ -153,17 +153,21 @@ footer a{color:var(--text-muted)}
       <div class="sect-head">
         <div class="kicker">Service</div>
         <h2>Running it</h2>
-        <p>This is where you sit during the service. Four tabs on the left find things to show; the board on the far left is the running order; the right-hand rail is what the congregation sees now and what's ready next.</p>
+        <p>This is where you sit during the service. Four tabs on the left find things to show; the board on the far left is the running order; the right-hand rail is what the congregation sees now and what's ready next. Drag the thin line between any two of these &mdash; and between the shelf and the sheet in Plan, or the preview and the form in Look &mdash; to give one more room; each is remembered on its own.</p>
       </div>
       <ul class="plain">
         <li><b>Scripture</b>: type a reference ("jn 3:16", "1 cor 13") or words you remember, or just talk &mdash; Lectern listens for a spoken reference in English or Hausa. A quoted verse without a reference ("and ye shall be my witness") is found too, as long as most of the words are right; it always waits under <b>Ready</b>, never jumping straight to the screen. Every reference you've looked at shows up under <b>Recent</b>, to find again with one click. The <span class="mono">+</span> beside any verse adds it to the <b>Queue</b> &mdash; a running order to read next &mdash; and clicking a queued verse brings it to Ready and clears it from the queue.</li>
-        <li><b>Songs</b>: search your own library, or <b>Search free hymns online</b> for a small public-domain/openly-licensed catalogue you can import with one click, already credited. <b>New song</b> opens a blank one &mdash; paste in lyrics from anywhere you have the right to use them, name the author or copyright holder, and press <b>Tidy formatting</b> to straighten out however the chorus/verse headers were written.</li>
-        <li><b>Pictures</b>: search free-to-use photos, bring in your own, or show any web page on the projector &mdash; a shared Google Docs or Slides link works here too. <b>Import a slide show</b> brings in a PowerPoint, PDF or Keynote presentation: export it as one picture per slide first, then choose them all at once.</li>
+        <li><b>Songs</b>: search your own library &mdash; the <b>Language</b> dropdown shows how many of each you have, and narrows the list to just one &mdash; or <b>Search free hymns online</b> for a small public-domain/openly-licensed catalogue you can import with one click, already credited. <b>New song</b> opens a blank one &mdash; paste in lyrics from anywhere you have the right to use them, name the author or copyright holder, and press <b>Tidy formatting</b> to straighten out however the chorus/verse headers were written. <b>Import English/Hausa songs</b> brings in a folder of OpenSong, OpenLyrics, ChordPro or plain text files, tidied automatically and skipping any that match one already here; <b>Import from a spreadsheet</b> reads a CSV or XLSX file by column name (Title, Artist, Lyrics, Language, Genre, in any order), with an optional genre such as "Gospel" to keep only matching rows. <b>Tidy all songs</b> is a one-time cleanup for a library brought in before tidying was automatic, and <b>Remove songs from a file</b> finds exactly which songs in your library a file you imported before added, to take just those back out.</li>
+        <li><b>Pictures</b>: search free-to-use photos, bring in your own, or show any web page on the projector &mdash; a shared Google Docs or Slides link works here too. <b>Import a slide show</b> brings in a PowerPoint, PDF or Keynote presentation: export it as one picture per slide first, then choose them all at once. <b>Open a network stream</b> plays a pasted video or HLS address directly, full-screen on the projector &mdash; paste a channel list (an M3U playlist) instead and every channel in it comes back to search and choose from. Star a channel to keep it under <b>Favorites</b>; addresses opened before are remembered too. <b>Show a camera</b> lists every connected camera or capture device &mdash; including OBS's own Virtual Camera, or a phone-streaming app's virtual webcam &mdash; and plays whichever one you pick full-screen and muted.</li>
         <li><b>Words</b>: type a notice and press <b>Show</b>. It becomes a thin orange bar across the very top of the screen, over whatever is already there &mdash; the verse, song or picture underneath is never touched, reloaded or resized. <b>Update</b> changes the wording while it's showing; <b>Hide</b> restores the screen exactly as it was. "Hide after (seconds)" clears it on its own. Underneath, <b>Countdown</b> sets a minutes-and-label timer that counts down in a corner of the screen the same way &mdash; in the last 20 seconds a large, translucent number also appears in the middle.</li>
       </ul>
       <figure>
         <img src="img/service-verse.png" alt="The operator window with a verse ready and live, side by side">
         <figcaption>a verse ready and live, side by side</figcaption>
+      </figure>
+      <figure>
+        <img src="img/network-stream.png" alt="A channel list opened from a pasted M3U address, two starred Favorites above it, and addresses opened before remembered as chips">
+        <figcaption>a channel list, with favorites and remembered addresses</figcaption>
       </figure>
       <p style="margin-top:18px">Click an item to get it ready; double-click, press Enter, or "Show on screen" to put it up. <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> or the arrows move through the current set of slides. <kbd>B</kbd>, <kbd>C</kbd>, <kbd>L</kbd> black the screen, hide just the words, or show the logo &mdash; press the same one again to undo.</p>
     </section>
@@ -187,7 +191,7 @@ footer a{color:var(--text-muted)}
         <h2>How scripture and songs appear</h2>
         <p>26 built-in looks, or make your own: background (one colour, two, or a picture), lettering (two typefaces, both carrying the Hausa letters &#593; &#599; &#409; &#436;), text and reference colour, biggest size, left or centred, where on the screen, and how it changes &mdash; a plain <b>Fade</b>, a <b>Slide</b> from the side, or an instant <b>Cut</b>, each with its own speed.</p>
       </div>
-      <p>Scripture and songs each remember their own look. Changing a built-in look makes your church's own copy; the original stays as it was. Add a church logo too &mdash; shown in a corner of every slide, or only when you press <kbd>L</kbd>.</p>
+      <p>Scripture and songs each remember their own look. Changing a built-in look makes your church's own copy; the original stays as it was. Add a church logo too &mdash; shown in a corner of every slide, or only when you press <kbd>L</kbd>. A short, silently looping video works for the corner watermark as well as a still picture; the full-screen Logo button still only shows a picture. <b>Remove logo</b> takes it off again entirely.</p>
       <figure>
         <img src="img/look-themes.png" alt="Choosing a look for scripture: background, lettering, size, and the church logo in a corner">
         <figcaption>make it match your church</figcaption>
@@ -219,7 +223,7 @@ footer a{color:var(--text-muted)}
       <ul class="plain">
         <li><b>Screens</b>: choose which connected display is the projector, and which (if any) is the stage monitor &mdash; large words, the next slide, and a clock, for the preacher and musicians, never the congregation.</li>
         <li><b>Listening</b>: see <a href="#speech-model">Installing the speech model</a> below.</li>
-        <li><b>Bibles</b>: the versions on this computer, and importing more &mdash; check you're allowed to project a translation before adding it.</li>
+        <li><b>Bibles</b>: the versions on this computer, and importing more &mdash; check you're allowed to project a translation before adding it. A free file's own metadata sometimes only gives a generic code ("EN") where the real translation name belongs; <b>Rename</b> fixes an imported version's code and name without re-importing it.</li>
         <li><b>Interface</b>: text size for the operator window itself, and the song-credit switch &mdash; turn it on and an uncredited song simply won't reach the screen until it's filled in.</li>
       </ul>
       <p class="warn">Nothing heard is ever sent anywhere &mdash; sound is understood entirely on this computer.</p>

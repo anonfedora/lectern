@@ -3,4 +3,6 @@
 <plist version="1.0"><dict>
   <key>NSMicrophoneUsageDescription</key>
   <string>Lectern listens for Bible references so it can put the verse on screen. Sound stays on this computer.</string>
+  <key>NSCameraUsageDescription</key>
+  <string>Lectern can show a camera's picture on the projector. Nothing is recorded or sent anywhere.</string>
 </dict></plist>

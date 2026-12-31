@@ -1,6 +1,6 @@
 {
   "identifier": "output",
-  "description": "Projector and stage",
-  "windows": ["projector", "stage"],
+  "description": "Projector, stage, and the channel player - windows that only ever listen for what to show",
+  "windows": ["projector", "stage", "channel"],
   "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
 }

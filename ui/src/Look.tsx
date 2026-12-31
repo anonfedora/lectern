@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { open as pick } from '@tauri-apps/plugin-dialog'
 import { call, type Background, type Deck, type Theme, type Transition } from './api'
 import type { Ctx } from './App'
-import { Field, frameOf, Modal, Monitor, Switch } from './bits'
+import { Divider, Field, frameOf, Modal, Monitor, Switch, usePaneWidth } from './bits'
 
 const verse: Deck = { kind: 'scripture', title: '', index: 0, source: null, slides: [{ body: 'Your word is a lamp to my feet and a light to my path.', label: 'Psalm 119:105 (BSB)', body2: null, label2: null, image: null }] }
 const hymn: Deck = { ...verse, kind: 'song', slides: [{ ...verse.slides[0], label: 'Verse 1', body: 'Amazing grace! how sweet the sound,\nThat saved a wretch like me!\nI once was lost, but now am found,\nWas blind, but now I see.' }] }
 const image = () => pick({ title: 'Choose a picture', filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'] }] })
+const logoFile = () => pick({ title: 'Choose a logo', filters: [{ name: 'Pictures and videos', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg', 'mp4', 'webm', 'mov', 'm4v'] }] })
 
 export function Look({ boot, settings, live, save, run }: Ctx) {
   const [forSongs, setForSongs] = useState(false)
@@ -33,8 +34,9 @@ export function Look({ boot, settings, live, save, run }: Ctx) {
   const setBg = (p: object) => change({ background: { ...b, ...p } as Background })
   const logo = settings.logo
   const setLogo = (p: Partial<typeof logo>) => save({ logo: { ...logo, ...p } })
+  const form = usePaneWidth(settings, save, 'look.form', 380, 300, 560, 'left')
   return (
-    <main className="page look">
+    <main className="page look" style={{ gridTemplateColumns: `minmax(0, 1fr) 6px ${form.width}px` }}>
       <section>
         <div className="tabs" role="tablist"><button role="tab" aria-selected={!forSongs} onClick={() => setForSongs(false)}>For scripture</button><button role="tab" aria-selected={forSongs} onClick={() => setForSongs(true)}>For songs</button></div>
         <Monitor label="How it will look" frame={as(theme, sample)} />
@@ -43,6 +45,7 @@ export function Look({ boot, settings, live, save, run }: Ctx) {
           <ul className="themes">{boot.themes.map((t) => <li key={t.id}><button aria-pressed={t.id === theme.id} onClick={() => { choose(t.id); setPicking(false) }}><Monitor label="" frame={{ ...as(t, forSongs ? hymn : verse), logo: { ...logo, watermark: false } }} />{t.name}</button></li>)}</ul>
         </Modal>
       </section>
+      <Divider handle={form.handle} />
       <section className="form">
         <h2>{theme.name}</h2>
         {!theme.builtIn && <Field label="Name"><input value={theme.name} onChange={(e) => change({ name: e.target.value })} /></Field>}
@@ -73,9 +76,13 @@ export function Look({ boot, settings, live, save, run }: Ctx) {
         </div>
         {!theme.builtIn && <button className="del" onClick={remove}>Delete this look</button>}
         <h2>Church logo</h2>
-        <button onClick={async () => { const f = await image(); if (typeof f === 'string') { const path = await run(call<string>('media_add', { path: f })); if (path) setLogo({ path, watermark: true }) } }}>{logo.path ? 'Change logo' : 'Choose logo'}</button>
+        <div className="row">
+          <button onClick={async () => { const f = await logoFile(); if (typeof f === 'string') { const path = await run(call<string>('logo_add', { path: f })); if (path) setLogo({ path, watermark: true }) } }}>{logo.path ? 'Change logo' : 'Choose logo'}</button>
+          {logo.path && <button className="del" onClick={() => setLogo({ path: null, watermark: false })}>Remove logo</button>}
+        </div>
         {logo.path && <>
           <Switch label="Show in the corner of every slide" on={logo.watermark} set={(watermark) => setLogo({ watermark })} />
+          {/\.(mp4|webm|mov|m4v)$/i.test(logo.path) && <p className="quiet">A video logo loops quietly in the corner. It isn't shown by the Logo button's full screen yet - only a picture is.</p>}
           <Field label="Corner"><select value={logo.corner} onChange={(e) => setLogo({ corner: e.target.value })}><option value="tl">Top left</option><option value="tr">Top right</option><option value="bl">Bottom left</option><option value="br">Bottom right</option></select></Field>
           <div className="cols"><Field label={`Size ${logo.size}%`}><input type="range" min={5} max={25} value={logo.size} onChange={(e) => setLogo({ size: Number(e.target.value) })} /></Field>
             <Field label={`Strength ${logo.opacity}%`}><input type="range" min={10} max={100} step={5} value={logo.opacity} onChange={(e) => setLogo({ opacity: Number(e.target.value) })} /></Field></div>

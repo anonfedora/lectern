@@ -244,8 +244,8 @@ pub fn read_share(from: &Path, id: String, songs: &Songs, mut picture: impl FnMu
     let mut song_ids = HashMap::new();
     for mut s in shared.songs {
         let old = s.id;
-        let here = songs.search(&s.title, 50)?.into_iter().find(|x| x.title == s.title && x.lyrics.trim() == s.lyrics.trim());
-        song_ids.insert(old, match here { Some(x) => x.id, None => { s.id = 0; songs.save(&s)? } });
+        let here = songs.duplicate_of(&s.title, &s.lyrics)?;
+        song_ids.insert(old, match here { Some(id) => id, None => { s.id = 0; songs.save(&s)? } });
     }
     let mut paths = HashMap::new();
     for (old, name) in shared.pictures {
@@ -363,7 +363,7 @@ mod tests {
         let pic = d.path().join("choir.png");
         fs::write(&pic, b"picture").unwrap();
         let mine = songs.save(&Song { title: "Waƙar mu".into(), language: "Hausa".into(), lyrics: "Ƙauna".into(), ..Default::default() }).unwrap();
-        let grace = songs.search("Amazing Grace", 1).unwrap()[0].id;
+        let grace = songs.search("Amazing Grace", "", 1).unwrap()[0].id;
         let mut s = Service { id: l.new_id(), title: "Sunday".into(), date: Some("2026-12-27".into()), ..Default::default() };
         s.push(What::Song { song: grace, title: "Amazing Grace".into(), number: None }).leader = Some("Choir".into());
         s.push(What::Song { song: mine, title: "Waƙar mu".into(), number: None });
@@ -378,7 +378,7 @@ mod tests {
         let store = |ext: &str, b: &[u8]| { let p = d2.path().join(format!("got.{ext}")); fs::write(&p, b)?; Ok(p.to_string_lossy().into_owned()) };
         let got = read_share(&f, l2.new_id(), &songs2, store).unwrap();
         l2.save(&got).unwrap();
-        assert_eq!(songs2.search("", 50).unwrap().len(), 6, "one new song added, the one both had is reused");
+        assert_eq!(songs2.search("", "", 50).unwrap().len(), 6, "one new song added, the one both had is reused");
         let What::Song { song, .. } = got.items[1].what else { panic!() };
         assert_eq!(songs2.get(song).unwrap().unwrap().lyrics, "Ƙauna");
         assert_eq!(got.items[0].leader.as_deref(), Some("Choir"));
@@ -387,7 +387,7 @@ mod tests {
         assert!(matches!(&got.items[3].what, What::Part { title, slot: Some(_) } if title == "Lost words"));
         // Opening the same file twice doesn't pile up songs.
         read_share(&f, l2.new_id(), &songs2, |_, _| Ok("x".into())).unwrap();
-        assert_eq!(songs2.search("", 50).unwrap().len(), 6);
+        assert_eq!(songs2.search("", "", 50).unwrap().len(), 6);
         fs::write(&f, "not a zip").unwrap();
         assert!(read_share(&f, l2.new_id(), &songs2, |_, _| Ok(String::new())).is_err());
     }

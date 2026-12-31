@@ -39,10 +39,38 @@ impl Bible {
         self.dbs.iter().find(|d| d.prepare_cached("SELECT 1 FROM versions WHERE code=?").and_then(|mut q| q.exists([version])).unwrap_or(false)).unwrap_or(&self.dbs[0])
     }
 
-    /// The church's own KJV sits beside the built-in one as KJV2.
+    /// The church's own KJV sits beside the built-in one as KJV2 - checked against every
+    /// version already here, built in or imported, so two imports never collide unnoticed.
     pub fn free_code(&self, code: &str) -> Result<String> {
-        let taken: i64 = self.dbs[0].query_row("SELECT count(*) FROM versions WHERE code=?", [code], |r| r.get(0))?;
-        Ok(if taken > 0 { format!("{code}2") } else { code.to_string() })
+        let mut taken = false;
+        for d in &self.dbs {
+            let n: i64 = d.query_row("SELECT count(*) FROM versions WHERE code=?", [code], |r| r.get(0))?;
+            if n > 0 { taken = true; break; }
+        }
+        Ok(if taken { format!("{code}2") } else { code.to_string() })
+    }
+
+    /// A free file's own metadata is often missing or generic ("EN") where the real
+    /// translation name belongs - lets the church fix it after the fact, without re-importing.
+    /// Returns the code actually applied, since it's normalised the same way an import's is.
+    pub fn rename(&mut self, old_code: &str, new_code: &str, new_name: &str) -> Result<String> {
+        let i = self.dbs.len() - 1;
+        if i == 0 { return Ok(old_code.to_string()); }
+        let new_code: String = new_code.to_uppercase().chars().filter(|c| c.is_alphanumeric()).take(8).collect();
+        if new_code.is_empty() || new_name.trim().is_empty() { return Err(Error::User("Both a code and a name are needed.".into())); }
+        if new_code != old_code {
+            let mut taken = false;
+            for d in &self.dbs {
+                let n: i64 = d.query_row("SELECT count(*) FROM versions WHERE code=?", [&new_code], |r| r.get(0))?;
+                if n > 0 { taken = true; break; }
+            }
+            if taken { return Err(Error::User(format!("“{new_code}” is already used by another version."))); }
+        }
+        let tx = self.dbs[i].transaction()?;
+        tx.execute("UPDATE versions SET code=?, name=? WHERE code=?", params![new_code, new_name.trim(), old_code])?;
+        if new_code != old_code { tx.execute("UPDATE verses SET version=? WHERE version=?", params![new_code, old_code])?; }
+        tx.commit()?;
+        Ok(new_code)
     }
 
     /// Adds or replaces an imported translation. All of it goes in, or none of it.
@@ -179,4 +207,51 @@ impl Bible {
 
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Verse> {
     Ok(Verse { book: r.get(0)?, chapter: r.get(1)?, verse: r.get(2)?, text: r.get(3)? })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An empty built-in db plus an empty imports db, both real sqlite files - not the real
+    /// bible.db, so this runs anywhere without `npm run bibles` having been done first.
+    fn fresh() -> (Bible, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        Bible::create(&dir.path().join("bible.db")).unwrap();
+        let db = Connection::open(dir.path().join("bible.db")).unwrap();
+        let b = Bible { dbs: vec![db], imported: None }.with_imports(&dir.path().join("imports.db")).unwrap();
+        (b, dir)
+    }
+    fn version(code: &str) -> Version { Version { code: code.into(), name: format!("{code} Bible"), language: "English".into(), notice: "x".into() } }
+    fn verse() -> Verse { Verse { book: 43, chapter: 3, verse: 16, text: "For God so loved the world".into() } }
+
+    #[test]
+    fn two_imports_guessing_the_same_code_dont_silently_replace_each_other() {
+        let (mut b, _dir) = fresh();
+        let first = b.free_code("EN").unwrap();
+        b.import(&version(&first), &[verse()]).unwrap();
+        let second = b.free_code("EN").unwrap();
+        assert_ne!(first, second, "a second import guessing the same fallback code must get its own");
+        b.import(&version(&second), &[verse()]).unwrap();
+        assert_eq!(b.versions().unwrap().iter().filter(|x| x.code == first || x.code == second).count(), 2);
+    }
+
+    #[test]
+    fn renaming_fixes_a_generic_code_and_keeps_its_verses() {
+        let (mut b, _dir) = fresh();
+        b.import(&version("EN"), &[verse()]).unwrap();
+        b.rename("EN", "niv", "New International Version").unwrap();
+        let versions = b.versions().unwrap();
+        assert!(versions.iter().any(|x| x.code == "NIV" && x.name == "New International Version"));
+        assert!(!versions.iter().any(|x| x.code == "EN"));
+        assert_eq!(b.verse("NIV", 43, 3, 16).unwrap().unwrap().text, "For God so loved the world");
+    }
+
+    #[test]
+    fn renaming_to_a_code_already_taken_is_refused() {
+        let (mut b, _dir) = fresh();
+        b.import(&version("EN"), &[verse()]).unwrap();
+        b.import(&version("EN2"), &[verse()]).unwrap();
+        assert!(b.rename("EN", "EN2", "Clash").is_err());
+    }
 }
